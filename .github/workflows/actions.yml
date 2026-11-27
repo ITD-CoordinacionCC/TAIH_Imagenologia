@@ -1,0 +1,15 @@
+name: TAIH_Imagenologia
+
+on:
+  push:
+    branches:
+      - features/workflows
+  pull_request:
+    branches:
+      - develop
+      - staging
+      - produccion
+
+jobs:
+  call_variables_workflow:
+    uses: ./.github/workflows/actionsvariables.yml

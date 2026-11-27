@@ -1,0 +1,26 @@
+name: Imagenologia_reusable_workflow
+
+on:
+  workflow_call:
+
+env:
+  APP_NAME: TAIH_Imagenologia
+  DOTNET_VERSION: '10.0.x'
+
+jobs:
+  show_variables:
+    name: Validar variables del workflow
+    runs-on: ubuntu-latest
+    env:
+      TIPO_EJECUCION: Validacion de variables
+    steps:
+      - name: Checkout del repositorio
+        uses: actions/checkout@v4
+
+      - name: Mostrar variables
+        run: |
+          echo "Aplicacion: $APP_NAME"
+          echo "Version de .NET: $DOTNET_VERSION"
+          echo "Tipo de ejecucion: $TIPO_EJECUCION"
+          echo "Descripcion: ${{ vars.PROJECT_DESCRIPTION }}"
+          echo "Workspace: $GITHUB_WORKSPACE"
