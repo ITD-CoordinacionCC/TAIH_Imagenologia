@@ -1,0 +1,58 @@
+name: CI reutilizable - Imagenologia
+
+on:
+  workflow_call:
+    inputs:
+      environment_name:
+        description: Entorno que ejecuta la compilacion
+        required: true
+        type: string
+
+env:
+  APP_NAME: TAIH_Imagenologia
+  DOTNET_VERSION: '10.0.x'
+
+jobs:
+  build:
+    name: Restaurar y compilar API
+    runs-on: ubuntu-latest
+    env:
+      TIPO_EJECUCION: ${{ inputs.environment_name }}
+      PROJECT_DESCRIPTION: ${{ vars.PROJECT_DESCRIPTION }}
+    steps:
+      - name: Checkout del repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Mostrar variables del workflow
+        env:
+          MENSAJE: Hola, soy una variable del workflow
+        run: |
+          echo "Aplicacion: $APP_NAME"
+          echo "Version de .NET: $DOTNET_VERSION"
+          echo "Tipo de ejecucion: $TIPO_EJECUCION"
+          echo "Mensaje: $MENSAJE"
+          echo "Descripcion del repositorio: $PROJECT_DESCRIPTION"
+          echo "Workspace: $GITHUB_WORKSPACE"
+
+      - name: Restaurar dependencias
+        run: dotnet restore ./TAIH_Imagenologia.sln
+
+      - name: Compilar solucion
+        run: dotnet build ./TAIH_Imagenologia.sln --configuration Release --no-restore
+
+      - name: Ejecutar pruebas automatizadas si existen
+        shell: bash
+        run: |
+          mapfile -t test_projects < <(find . -type f -name '*Test*.csproj' -not -path '*/obj/*' -not -path '*/bin/*')
+          if [ ${#test_projects[@]} -eq 0 ]; then
+            echo "No hay proyectos de pruebas todavia; se omite este paso."
+            exit 0
+          fi
+          for project in "${test_projects[@]}"; do
+            dotnet test "$project" --configuration Release --no-build
+          done
