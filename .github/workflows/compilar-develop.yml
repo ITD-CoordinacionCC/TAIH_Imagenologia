@@ -1,0 +1,15 @@
+name: Validar y compilar - develop
+
+on:
+  push:
+    branches:
+      - develop
+  pull_request:
+    branches:
+      - develop
+
+jobs:
+  build:
+    uses: ./.github/workflows/actionsvariables.yml
+    with:
+      environment_name: develop

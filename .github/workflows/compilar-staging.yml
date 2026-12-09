@@ -1,15 +1,15 @@
-name: TAIH_Imagenologia
+name: Validar y compilar - staging
 
 on:
   push:
     branches:
-      - features/workflows
+      - staging
   pull_request:
     branches:
-      - develop
       - staging
-      - produccion
 
 jobs:
-  call_variables_workflow:
+  build:
     uses: ./.github/workflows/actionsvariables.yml
+    with:
+      environment_name: staging

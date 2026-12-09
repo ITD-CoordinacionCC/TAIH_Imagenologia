@@ -1,0 +1,15 @@
+name: Validar y compilar - produccion
+
+on:
+  push:
+    branches:
+      - produccion
+  pull_request:
+    branches:
+      - produccion
+
+jobs:
+  build:
+    uses: ./.github/workflows/actionsvariables.yml
+    with:
+      environment_name: produccion
