@@ -12,6 +12,7 @@ public sealed class ImagenologiaDbContext(
     public DbSet<Equipo> Equipos => Set<Equipo>();
     public DbSet<AgendaEquipo> AgendaEquipos => Set<AgendaEquipo>();
     public DbSet<EstudioRealizado> EstudiosRealizados => Set<EstudioRealizado>();
+    public DbSet<InformeRadiologico> InformesRadiologicos => Set<InformeRadiologico>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

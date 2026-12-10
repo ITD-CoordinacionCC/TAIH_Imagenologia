@@ -62,4 +62,13 @@ public sealed class Solicitud
         Estado = "REALIZADA";
         ActualizadaEn = DateTime.UtcNow;
     }
+
+    public void MarcarInformada(DateTime fechaFirmaUtc)
+    {
+        if (!string.Equals(Estado, "REALIZADA", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("Solo se pueden informar solicitudes REALIZADA.");
+
+        Estado = "INFORMADA";
+        ActualizadaEn = fechaFirmaUtc;
+    }
 }

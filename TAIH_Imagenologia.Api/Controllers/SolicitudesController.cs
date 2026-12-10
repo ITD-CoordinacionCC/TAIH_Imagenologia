@@ -75,9 +75,73 @@ public sealed class SolicitudesController(ISender sender) : ControllerBase
                     dicomStudyInstanceUid = result.Realizacion.DicomStudyInstanceUid,
                     pacsStudyId = result.Realizacion.PacsStudyId,
                     realizadoEn = result.Realizacion.RealizadoEn
+                },
+                informe = result.Informe is null ? null : new
+                {
+                    informeId = result.Informe.InformeId,
+                    radiologoUuid = result.Informe.RadiologoUuid,
+                    hallazgos = result.Informe.Hallazgos,
+                    impresion = result.Informe.Impresion,
+                    fechaInterpretacion = result.Informe.FechaInterpretacion,
+                    firmado = result.Informe.Firmado
                 }
             })
         });
+    }
+
+    [HttpPost("{folioSolicitud}/informe")]
+    [ProducesResponseType(StatusCodes.Status201Created)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> RegistrarInforme(
+        string folioSolicitud,
+        [FromBody] RegistrarInformeRadiologicoRequest body,
+        CancellationToken cancellationToken)
+    {
+        var data = body.Data;
+        if (data is null || !string.Equals(data.Type, "informeRadiologico", StringComparison.OrdinalIgnoreCase))
+            return BadRequest(new { error = "data.type debe ser 'informeRadiologico'." });
+        var attributes = data.Attributes;
+        if (attributes is null)
+            return BadRequest(new { error = "data.attributes es obligatorio." });
+
+        try
+        {
+            var result = await sender.Send(new RegistrarInformeRadiologicoCommand(
+                folioSolicitud,
+                attributes.RadiologoUuid,
+                attributes.Hallazgos,
+                attributes.Impresion), cancellationToken);
+
+            var location = $"/api/solicitudes/{Uri.EscapeDataString(folioSolicitud)}";
+            return Created(location, new
+            {
+                data = new SolicitudEstudioDocument<object>("informeRadiologico", new
+                {
+                    solicitudId = result.SolicitudId,
+                    folioSolicitud = result.FolioSolicitud,
+                    informeId = result.InformeId,
+                    estado = result.EstadoSolicitud,
+                    radiologoUuid = result.RadiologoUuid,
+                    hallazgos = result.Hallazgos,
+                    impresion = result.Impresion,
+                    fechaInterpretacion = result.FechaInterpretacion
+                })
+            });
+        }
+        catch (SolicitudInvalidaException exception)
+        {
+            return BadRequest(new { error = exception.Message });
+        }
+        catch (SolicitudNoEncontradaException exception)
+        {
+            return NotFound(new { error = exception.Message });
+        }
+        catch (InformeConflictException exception)
+        {
+            return Conflict(new { error = exception.Message });
+        }
     }
 
     [HttpPost("{folioSolicitud}/realizacion")]

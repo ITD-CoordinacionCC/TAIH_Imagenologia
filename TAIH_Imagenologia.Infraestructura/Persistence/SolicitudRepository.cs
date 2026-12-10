@@ -52,6 +52,36 @@ public sealed class SolicitudRepository(ImagenologiaDbContext dbContext) : ISoli
             row.AccessionNumber, row.DicomStudyInstanceUid, row.PacsStudyId, realizadoEn.ToString("O"));
     }
 
+    public async Task<InformeConsultado?> ObtenerInformeAsync(long solicitudId, CancellationToken cancellationToken)
+    {
+        var row = await (
+            from informe in dbContext.InformesRadiologicos.AsNoTracking()
+            join estudio in dbContext.EstudiosRealizados.AsNoTracking()
+                on informe.EstudioRealizadoId equals estudio.Id
+            where estudio.SolicitudId == solicitudId
+            select new
+            {
+                informe.Id,
+                informe.RadiologoId,
+                informe.Hallazgos,
+                informe.Impresion,
+                informe.Estado,
+                informe.CreadoEn,
+                informe.FirmadoEn
+            })
+            .SingleOrDefaultAsync(cancellationToken);
+
+        if (row is null) return null;
+        var fecha = DateTime.SpecifyKind(row.FirmadoEn ?? row.CreadoEn, DateTimeKind.Utc);
+        return new InformeConsultado(
+            row.Id,
+            row.RadiologoId,
+            row.Hallazgos,
+            row.Impresion,
+            fecha.ToString("O"),
+            string.Equals(row.Estado, "firmado", StringComparison.OrdinalIgnoreCase));
+    }
+
     public async Task<ResultadoRegistrarRealizacion> RegistrarRealizacionAsync(
         string folioSolicitud,
         string accessionNumber,
@@ -99,6 +129,56 @@ public sealed class SolicitudRepository(ImagenologiaDbContext dbContext) : ISoli
             return new(duplicada
                 ? EstadoRegistroRealizacion.YaRealizada
                 : EstadoRegistroRealizacion.ReferenciaDuplicada);
+        }
+    }
+
+    public async Task<ResultadoRegistrarInforme> RegistrarInformeAsync(
+        string folioSolicitud,
+        string radiologoUuid,
+        string hallazgos,
+        string impresion,
+        CancellationToken cancellationToken)
+    {
+        await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+        var solicitud = await dbContext.Solicitudes
+            .SingleOrDefaultAsync(item => item.FolioSolicitud == folioSolicitud, cancellationToken);
+        if (solicitud is null)
+            return new(EstadoRegistroInforme.SolicitudNoEncontrada);
+        if (string.Equals(solicitud.Estado, "INFORMADA", StringComparison.OrdinalIgnoreCase))
+            return new(EstadoRegistroInforme.YaInformada);
+        if (!string.Equals(solicitud.Estado, "REALIZADA", StringComparison.OrdinalIgnoreCase))
+            return new(EstadoRegistroInforme.EstadoNoRealizado);
+
+        var estudio = await dbContext.EstudiosRealizados
+            .SingleOrDefaultAsync(item => item.SolicitudId == solicitud.Id, cancellationToken);
+        if (estudio is null)
+            return new(EstadoRegistroInforme.RealizacionNoEncontrada);
+
+        var yaExisteInforme = await dbContext.InformesRadiologicos
+            .AnyAsync(item => item.EstudioRealizadoId == estudio.Id, cancellationToken);
+        if (yaExisteInforme)
+            return new(EstadoRegistroInforme.YaInformada);
+
+        var fechaFirmaUtc = DateTime.UtcNow;
+        var informe = new InformeRadiologico(
+            estudio.Id, radiologoUuid, hallazgos, impresion, fechaFirmaUtc);
+        solicitud.MarcarInformada(fechaFirmaUtc);
+        dbContext.InformesRadiologicos.Add(informe);
+
+        try
+        {
+            await dbContext.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+            return new(EstadoRegistroInforme.Registrado, informe.Id, estudio.Id, fechaFirmaUtc);
+        }
+        catch (DbUpdateException exception) when (
+            exception.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        {
+            await transaction.RollbackAsync(cancellationToken);
+            dbContext.Entry(solicitud).State = EntityState.Detached;
+            dbContext.Entry(estudio).State = EntityState.Detached;
+            dbContext.Entry(informe).State = EntityState.Detached;
+            return new(EstadoRegistroInforme.YaInformada);
         }
     }
 

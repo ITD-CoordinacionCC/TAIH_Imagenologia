@@ -71,3 +71,24 @@ La hora debe ser futura e incluir zona horaria. La duración se toma de `catalog
 ```
 
 Los tres identificadores son obligatorios; `observaciones` es opcional. Solo se aceptan solicitudes `PROGRAMADA`. La operación registra las referencias en `estudios_realizados`, marca la agenda como realizada y cambia la solicitud a `REALIZADA` dentro de una transacción. Las imágenes permanecen en PACS. `GET /api/solicitudes/{folioSolicitud}` devuelve el estado y las referencias registradas. Responde `404` si no existe la solicitud, `409` si no está programada, ya fue realizada o una referencia está duplicada, y `400` si faltan datos o exceden los límites del esquema.
+
+### Registrar y consultar el informe radiológico
+
+`POST /api/solicitudes/{folioSolicitud}/informe`
+
+```json
+{
+  "data": {
+    "type": "informeRadiologico",
+    "attributes": {
+      "radiologoUuid": "b3f1a814-5d63-4ee1-8af2-6e19b6c2f809",
+      "hallazgos": "No se observan fracturas ni lesiones óseas agudas.",
+      "impresion": "Estudio sin alteraciones agudas."
+    }
+  }
+}
+```
+
+Solo se acepta una solicitud `REALIZADA`. El endpoint guarda el informe como firmado, actualiza la solicitud a `INFORMADA` y registra `firmado_en` en UTC dentro de una transacción. Cada estudio admite un solo informe firmado; un segundo intento responde `409`. Responde `404` si no existe el folio, `409` si el estudio no está realizado o ya tiene informe, y `400` si los campos faltan o no son válidos.
+
+El `GET /api/solicitudes/{folioSolicitud}` incluye `realizacion` con las referencias DICOM/PACS e `informe` con `hallazgos`, `impresion`, UUID del radiólogo y fecha de interpretación; antes de firmar, `informe` es `null`.
