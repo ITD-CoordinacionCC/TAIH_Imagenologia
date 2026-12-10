@@ -22,6 +22,8 @@ public static class DependencyInjection
 
         services.AddDbContext<ImagenologiaDbContext>(options =>
             options.UseNpgsql(connectionString));
+        services.AddScoped<TAIH_Imagenologia.Application.Solicitudes.ISolicitudRepository,
+            Persistence.SolicitudRepository>();
 
         return services;
     }

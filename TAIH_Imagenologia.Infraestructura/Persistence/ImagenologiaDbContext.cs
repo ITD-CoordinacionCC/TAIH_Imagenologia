@@ -1,8 +1,17 @@
 using Microsoft.EntityFrameworkCore;
+using TAIH_Imagenologia.Domain.Solicitudes;
 
 namespace TAIH_Imagenologia.Infraestructura.Persistence;
 
 public sealed class ImagenologiaDbContext(
     DbContextOptions<ImagenologiaDbContext> options) : DbContext(options)
 {
+    public DbSet<Solicitud> Solicitudes => Set<Solicitud>();
+    public DbSet<EstudioCatalogo> CatalogoEstudios => Set<EstudioCatalogo>();
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        modelBuilder.ApplyConfigurationsFromAssembly(typeof(ImagenologiaDbContext).Assembly);
+        base.OnModelCreating(modelBuilder);
+    }
 }

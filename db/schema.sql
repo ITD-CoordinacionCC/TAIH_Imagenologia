@@ -3,6 +3,7 @@
 -- conectado a esa base de datos.
 
 CREATE EXTENSION IF NOT EXISTS btree_gist;
+CREATE SEQUENCE IF NOT EXISTS solicitudes_folio_seq START WITH 1;
 
 CREATE TABLE IF NOT EXISTS modalidades (
     modalidad_id       BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -29,6 +30,20 @@ CREATE TABLE IF NOT EXISTS catalogo_estudios (
     activo              BOOLEAN NOT NULL DEFAULT TRUE,
     UNIQUE (estudio_catalogo_id, modalidad_id)
 );
+
+-- Duraciones iniciales estimadas; el equipo puede ajustarlas al acordar su catálogo.
+INSERT INTO catalogo_estudios (codigo, nombre, modalidad_id, duracion_minutos)
+SELECT datos.codigo, datos.nombre, modalidades.modalidad_id, datos.duracion_minutos
+FROM (VALUES
+    ('RADIOGRAFIA', 'Radiografía', 'RX', 30),
+    ('RADIOGRAFIA_PORTATIL', 'Radiografía portátil', 'RX', 30),
+    ('FLUOROSCOPIA', 'Fluoroscopía', 'RX', 30),
+    ('ULTRASONIDO', 'Ultrasonido', 'US', 30),
+    ('TOMOGRAFIA', 'Tomografía', 'CT', 45),
+    ('RESONANCIA', 'Resonancia magnética', 'MR', 60)
+) AS datos(codigo, nombre, modalidad_codigo, duracion_minutos)
+JOIN modalidades ON modalidades.codigo = datos.modalidad_codigo
+ON CONFLICT (codigo) DO NOTHING;
 
 CREATE TABLE IF NOT EXISTS equipos (
     equipo_id           BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -60,19 +75,24 @@ CREATE TABLE IF NOT EXISTS mantenimientos_equipo (
 
 CREATE TABLE IF NOT EXISTS solicitudes (
     solicitud_id           BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    solicitud_uuid         UUID NOT NULL UNIQUE DEFAULT gen_random_uuid(),
+    folio_solicitud        VARCHAR(32) NOT NULL UNIQUE DEFAULT
+                           ('IMG-' || to_char(CURRENT_DATE, 'YYYY') || '-' || lpad(nextval('solicitudes_folio_seq')::text, 6, '0')),
     modulo_origen          VARCHAR(30) NOT NULL
                            CHECK (modulo_origen IN ('urgencias', 'piso_hospitalario', 'quirofano', 'consulta_externa')),
     solicitud_externa_id   VARCHAR(100) NOT NULL,
+    folio_referencia       VARCHAR(100),
     paciente_id_externo    VARCHAR(100) NOT NULL,
     medico_solicitante_id  VARCHAR(100) NOT NULL,
     estudio_catalogo_id    BIGINT NOT NULL,
     modalidad_id           BIGINT NOT NULL,
     prioridad              VARCHAR(20) NOT NULL DEFAULT 'normal'
                            CHECK (prioridad IN ('normal', 'urgente', 'critica')),
-    estado                 VARCHAR(24) NOT NULL DEFAULT 'recibida'
-                           CHECK (estado IN ('recibida', 'devuelta', 'programada', 'en_proceso', 'realizada', 'con_incidencia', 'cancelada', 'resultado_disponible')),
+    estado                 VARCHAR(24) NOT NULL DEFAULT 'SOLICITADA'
+                           CHECK (estado IN ('SOLICITADA', 'PROGRAMADA', 'EN_SALA', 'REALIZADA', 'INFORMADA', 'CANCELADA', 'RECHAZADA')),
     motivo_devolucion      TEXT,
     motivo_cancelacion     TEXT,
+    indicaciones           TEXT,
     creada_en              TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     actualizada_en         TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     UNIQUE (modulo_origen, solicitud_externa_id),

@@ -1,0 +1,47 @@
+namespace TAIH_Imagenologia.Domain.Solicitudes;
+
+public sealed class Solicitud
+{
+    public long Id { get; private set; }
+    public Guid SolicitudUuid { get; private set; }
+    // null funciona como sentinel de EF para omitir el campo y recuperar el DEFAULT de PostgreSQL.
+    public string FolioSolicitud { get; private set; } = null!;
+    public string ModuloOrigen { get; private set; } = string.Empty;
+    public string SolicitudExternaId { get; private set; } = string.Empty;
+    public string? FolioReferencia { get; private set; }
+    public string PacienteIdExterno { get; private set; } = string.Empty;
+    public string MedicoSolicitanteId { get; private set; } = string.Empty;
+    public long EstudioCatalogoId { get; private set; }
+    public long ModalidadId { get; private set; }
+    public string Prioridad { get; private set; } = string.Empty;
+    public string Estado { get; private set; } = string.Empty;
+    public string? Indicaciones { get; private set; }
+    public DateTime CreadaEn { get; private set; }
+    public DateTime ActualizadaEn { get; private set; }
+
+    private Solicitud() { }
+
+    public Solicitud(
+        string moduloOrigen,
+        string solicitudExternaId,
+        string? folioReferencia,
+        string pacienteIdExterno,
+        string medicoSolicitanteId,
+        long estudioCatalogoId,
+        long modalidadId,
+        string prioridad)
+    {
+        ModuloOrigen = moduloOrigen;
+        SolicitudExternaId = solicitudExternaId;
+        FolioReferencia = folioReferencia;
+        PacienteIdExterno = pacienteIdExterno;
+        MedicoSolicitanteId = medicoSolicitanteId;
+        EstudioCatalogoId = estudioCatalogoId;
+        ModalidadId = modalidadId;
+        Prioridad = prioridad;
+        Estado = "SOLICITADA";
+        Indicaciones = null;
+    }
+
+    public void AgregarIndicaciones(string? indicaciones) => Indicaciones = indicaciones;
+}

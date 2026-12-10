@@ -2,6 +2,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\TAIH_Imagenologia.Domain\TAIH_Imagenologia.Domain.csproj" />
+    <PackageReference Include="MediatR" Version="12.5.0" />
   </ItemGroup>
 
   <PropertyGroup>
