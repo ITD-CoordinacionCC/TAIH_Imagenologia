@@ -51,3 +51,23 @@ Devuelve identificador público, código de estudio, estado y fecha de actualiza
 ```
 
 La hora debe ser futura e incluir zona horaria. La duración se toma de `catalogo_estudios`; el equipo debe existir, estar operativo, corresponder a la modalidad y no tener mantenimiento ni otra reserva en ese intervalo. Si se guarda, la solicitud pasa a `PROGRAMADA` y la respuesta incluye la agenda, el equipo y las horas en UTC. Responde `404` si no existe la solicitud o el equipo, `409` si la solicitud ya no está pendiente o el equipo no puede reservarse, y `400` si los datos son inválidos.
+
+### Registrar la realización y referencias PACS
+
+`POST /api/solicitudes/{folioSolicitud}/realizacion`
+
+```json
+{
+  "data": {
+    "type": "realizacionEstudio",
+    "attributes": {
+      "accessionNumber": "ACC-2026-000031",
+      "dicomStudyInstanceUid": "1.2.840.113619.2.55.3.604688123.781.1700000000.1",
+      "pacsStudyId": "pacs-study-98765",
+      "observaciones": "Estudio completado sin incidencias"
+    }
+  }
+}
+```
+
+Los tres identificadores son obligatorios; `observaciones` es opcional. Solo se aceptan solicitudes `PROGRAMADA`. La operación registra las referencias en `estudios_realizados`, marca la agenda como realizada y cambia la solicitud a `REALIZADA` dentro de una transacción. Las imágenes permanecen en PACS. `GET /api/solicitudes/{folioSolicitud}` devuelve el estado y las referencias registradas. Responde `404` si no existe la solicitud, `409` si no está programada, ya fue realizada o una referencia está duplicada, y `400` si faltan datos o exceden los límites del esquema.

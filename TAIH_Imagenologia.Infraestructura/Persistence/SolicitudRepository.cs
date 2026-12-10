@@ -34,6 +34,74 @@ public sealed class SolicitudRepository(ImagenologiaDbContext dbContext) : ISoli
             .Select(estudio => (int?)estudio.DuracionMinutos)
             .SingleOrDefaultAsync(cancellationToken);
 
+    public async Task<RealizacionConsultada?> ObtenerRealizacionAsync(long solicitudId, CancellationToken cancellationToken)
+    {
+        var row = await dbContext.EstudiosRealizados.AsNoTracking()
+            .Where(estudio => estudio.SolicitudId == solicitudId)
+            .Select(estudio => new
+            {
+                estudio.AccessionNumber,
+                estudio.DicomStudyInstanceUid,
+                estudio.PacsStudyId,
+                estudio.RealizadoEn
+            })
+            .SingleOrDefaultAsync(cancellationToken);
+        if (row is null) return null;
+        var realizadoEn = DateTime.SpecifyKind(row.RealizadoEn, DateTimeKind.Utc);
+        return new RealizacionConsultada(
+            row.AccessionNumber, row.DicomStudyInstanceUid, row.PacsStudyId, realizadoEn.ToString("O"));
+    }
+
+    public async Task<ResultadoRegistrarRealizacion> RegistrarRealizacionAsync(
+        string folioSolicitud,
+        string accessionNumber,
+        string dicomStudyInstanceUid,
+        string pacsStudyId,
+        string? observaciones,
+        CancellationToken cancellationToken)
+    {
+        await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+        var solicitud = await dbContext.Solicitudes
+            .SingleOrDefaultAsync(item => item.FolioSolicitud == folioSolicitud, cancellationToken);
+        if (solicitud is null)
+            return new(EstadoRegistroRealizacion.SolicitudNoEncontrada);
+        if (string.Equals(solicitud.Estado, "REALIZADA", StringComparison.OrdinalIgnoreCase))
+            return new(EstadoRegistroRealizacion.YaRealizada);
+        if (!string.Equals(solicitud.Estado, "PROGRAMADA", StringComparison.OrdinalIgnoreCase))
+            return new(EstadoRegistroRealizacion.SolicitudNoProgramada);
+
+        var agenda = await dbContext.AgendaEquipos
+            .SingleOrDefaultAsync(item => item.SolicitudId == solicitud.Id && item.Estado == "programada", cancellationToken);
+        if (agenda is null)
+            return new(EstadoRegistroRealizacion.AgendaNoEncontrada);
+
+        var realizado = new EstudioRealizado(
+            solicitud.Id, agenda.Id, accessionNumber, dicomStudyInstanceUid, pacsStudyId, observaciones);
+        solicitud.MarcarRealizada();
+        agenda.MarcarRealizada();
+        dbContext.EstudiosRealizados.Add(realizado);
+
+        try
+        {
+            await dbContext.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+            return new(EstadoRegistroRealizacion.Registrada, realizado.Id, realizado.RealizadoEn);
+        }
+        catch (DbUpdateException exception) when (
+            exception.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        {
+            await transaction.RollbackAsync(cancellationToken);
+            dbContext.Entry(solicitud).State = EntityState.Detached;
+            dbContext.Entry(agenda).State = EntityState.Detached;
+            dbContext.Entry(realizado).State = EntityState.Detached;
+            var duplicada = await dbContext.EstudiosRealizados.AsNoTracking()
+                .AnyAsync(item => item.SolicitudId == solicitud.Id, cancellationToken);
+            return new(duplicada
+                ? EstadoRegistroRealizacion.YaRealizada
+                : EstadoRegistroRealizacion.ReferenciaDuplicada);
+        }
+    }
+
     public async Task<ResultadoReservarEquipo> ReservarEquipoAsync(
         long solicitudId,
         long equipoId,

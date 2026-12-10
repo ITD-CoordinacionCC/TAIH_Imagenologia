@@ -11,6 +11,7 @@ public sealed class ImagenologiaDbContext(
     public DbSet<EstudioCatalogo> CatalogoEstudios => Set<EstudioCatalogo>();
     public DbSet<Equipo> Equipos => Set<Equipo>();
     public DbSet<AgendaEquipo> AgendaEquipos => Set<AgendaEquipo>();
+    public DbSet<EstudioRealizado> EstudiosRealizados => Set<EstudioRealizado>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

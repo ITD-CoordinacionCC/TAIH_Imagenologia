@@ -68,9 +68,71 @@ public sealed class SolicitudesController(ISender sender) : ControllerBase
                 folioSolicitud = result.FolioSolicitud,
                 estudio = result.Estudio,
                 estado = result.Estado,
-                fechaActualizacion = result.FechaActualizacion
+                fechaActualizacion = result.FechaActualizacion,
+                realizacion = result.Realizacion is null ? null : new
+                {
+                    accessionNumber = result.Realizacion.AccessionNumber,
+                    dicomStudyInstanceUid = result.Realizacion.DicomStudyInstanceUid,
+                    pacsStudyId = result.Realizacion.PacsStudyId,
+                    realizadoEn = result.Realizacion.RealizadoEn
+                }
             })
         });
+    }
+
+    [HttpPost("{folioSolicitud}/realizacion")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> RegistrarRealizacion(
+        string folioSolicitud,
+        [FromBody] RegistrarRealizacionEstudioRequest body,
+        CancellationToken cancellationToken)
+    {
+        var data = body.Data;
+        if (data is null || !string.Equals(data.Type, "realizacionEstudio", StringComparison.OrdinalIgnoreCase))
+            return BadRequest(new { error = "data.type debe ser 'realizacionEstudio'." });
+        var attributes = data.Attributes;
+        if (attributes is null)
+            return BadRequest(new { error = "data.attributes es obligatorio." });
+
+        try
+        {
+            var result = await sender.Send(new RegistrarRealizacionEstudioCommand(
+                folioSolicitud,
+                attributes.AccessionNumber,
+                attributes.DicomStudyInstanceUid,
+                attributes.PacsStudyId,
+                attributes.Observaciones), cancellationToken);
+
+            return Ok(new
+            {
+                data = new SolicitudEstudioDocument<object>("realizacionEstudio", new
+                {
+                    solicitudId = result.SolicitudId,
+                    folioSolicitud = result.FolioSolicitud,
+                    estado = result.Estado,
+                    estudioRealizadoId = result.EstudioRealizadoId,
+                    accessionNumber = result.AccessionNumber,
+                    dicomStudyInstanceUid = result.DicomStudyInstanceUid,
+                    pacsStudyId = result.PacsStudyId,
+                    realizadoEn = result.RealizadoEn
+                })
+            });
+        }
+        catch (SolicitudInvalidaException exception)
+        {
+            return BadRequest(new { error = exception.Message });
+        }
+        catch (SolicitudNoEncontradaException exception)
+        {
+            return NotFound(new { error = exception.Message });
+        }
+        catch (RealizacionConflictException exception)
+        {
+            return Conflict(new { error = exception.Message });
+        }
     }
 
     [HttpPost("{folioSolicitud}/programacion")]

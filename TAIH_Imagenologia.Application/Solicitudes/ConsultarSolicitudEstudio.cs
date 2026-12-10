@@ -11,7 +11,14 @@ public sealed record SolicitudConsultada(
     string FolioSolicitud,
     string Estudio,
     string Estado,
-    string FechaActualizacion);
+    string FechaActualizacion,
+    RealizacionConsultada? Realizacion);
+
+public sealed record RealizacionConsultada(
+    string AccessionNumber,
+    string DicomStudyInstanceUid,
+    string PacsStudyId,
+    string RealizadoEn);
 
 public sealed class ConsultarSolicitudEstudioHandler(ISolicitudRepository solicitudes)
     : IRequestHandler<ConsultarSolicitudEstudioQuery, SolicitudConsultada?>
@@ -25,6 +32,7 @@ public sealed class ConsultarSolicitudEstudioHandler(ISolicitudRepository solici
 
         var codigoEstudio = await solicitudes.ObtenerCodigoEstudioAsync(
             solicitud.EstudioCatalogoId, cancellationToken) ?? string.Empty;
+        var realizacion = await solicitudes.ObtenerRealizacionAsync(solicitud.Id, cancellationToken);
         var zonaMexico = TimeZoneInfo.FindSystemTimeZoneById(
             OperatingSystem.IsWindows() ? "Central Standard Time (Mexico)" : "America/Mexico_City");
         var fechaUtc = DateTime.SpecifyKind(solicitud.ActualizadaEn, DateTimeKind.Utc);
@@ -35,6 +43,7 @@ public sealed class ConsultarSolicitudEstudioHandler(ISolicitudRepository solici
             solicitud.FolioSolicitud,
             codigoEstudio,
             CrearSolicitudEstudioHandler.EstadoApi(solicitud.Estado),
-            fechaLocal.ToString("yyyy-MM-dd'T'HH:mm:ss", CultureInfo.InvariantCulture));
+            fechaLocal.ToString("yyyy-MM-dd'T'HH:mm:ss", CultureInfo.InvariantCulture),
+            realizacion);
     }
 }

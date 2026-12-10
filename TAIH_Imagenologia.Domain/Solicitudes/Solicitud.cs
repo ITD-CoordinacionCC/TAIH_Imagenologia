@@ -53,4 +53,13 @@ public sealed class Solicitud
         Estado = "PROGRAMADA";
         ActualizadaEn = DateTime.UtcNow;
     }
+
+    public void MarcarRealizada()
+    {
+        if (!string.Equals(Estado, "PROGRAMADA", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("Solo se pueden marcar como realizadas las solicitudes PROGRAMADA.");
+
+        Estado = "REALIZADA";
+        ActualizadaEn = DateTime.UtcNow;
+    }
 }

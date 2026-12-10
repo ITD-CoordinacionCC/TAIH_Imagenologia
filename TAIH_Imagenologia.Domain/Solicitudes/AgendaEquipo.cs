@@ -24,4 +24,12 @@ public sealed class AgendaEquipo
         Inicio = DateTime.SpecifyKind(inicioUtc, DateTimeKind.Utc);
         Fin = DateTime.SpecifyKind(finUtc, DateTimeKind.Utc);
     }
+
+    public void MarcarRealizada()
+    {
+        if (!string.Equals(Estado, "programada", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("Solo una agenda programada puede marcarse como realizada.");
+
+        Estado = "realizada";
+    }
 }

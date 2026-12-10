@@ -21,6 +21,8 @@ Si una solicitud creada durante la primera prueba quedó con `folio_solicitud` v
 
 La programación reutiliza `agenda_equipo`, la restricción de traslapes y los campos de equipo y mantenimiento del esquema inicial. No requiere una migración adicional; las solicitudes deben tener aplicada `001_solicitudes_integracion.sql` para usar el estado `PROGRAMADA`.
 
+El registro de realización reutiliza `estudios_realizados` del esquema inicial. No requiere una migración adicional: guarda `accession_number`, `dicom_study_instance_uid` y `pacs_study_id`, y no almacena los archivos de imagen.
+
 El catálogo inicial incluye los códigos `RADIOGRAFIA`, `RADIOGRAFIA_PORTATIL`, `FLUOROSCOPIA`, `ULTRASONIDO`, `TOMOGRAFIA` y `RESONANCIA`. Sus duraciones iniciales son estimaciones editables en `catalogo_estudios`.
 
 Los identificadores de paciente, médico solicitante y radiólogo son referencias externas; no se duplican cuentas ni datos personales del expediente en esta base. El horario de un equipo tiene una restricción para impedir reservaciones simultáneas. La regla de no agendar equipos fuera de servicio o en mantenimiento también debe validarse al crear la agenda en la aplicación.
