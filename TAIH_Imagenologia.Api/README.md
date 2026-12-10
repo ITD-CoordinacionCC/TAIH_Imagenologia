@@ -1,5 +1,19 @@
 # API de Imagenología
 
+## Consultas para el formulario de programación
+
+### Listar estudios activos
+
+`GET /api/catalogo/estudios`
+
+Opcionalmente filtra por código de modalidad, por ejemplo `GET /api/catalogo/estudios?modalidad=RX`. Devuelve el ID y los datos descriptivos de cada estudio. Al crear una solicitud, envía el `codigo` del estudio en `attributes.estudio`.
+
+### Listar equipos operativos de una modalidad
+
+`GET /api/equipos?modalidad=RX`
+
+El parámetro `modalidad` es obligatorio y acepta códigos activos como `RX`, `US`, `CT` o `MR`. Devuelve equipos cuyo estado actual es `operativo`, con su ID, código, nombre y sala; usa el ID como `equipoId` al programar. La disponibilidad durante un periodo de mantenimiento se valida al reservar y tendrá su consulta administrativa en el siguiente paso.
+
 ## Primer contrato: solicitudes de estudios
 
 Antes de ejecutar una base creada con el esquema anterior, aplica `db/migrations/001_solicitudes_integracion.sql` en pgAdmin. Después inicia la API desde Visual Studio o con `dotnet run --project TAIH_Imagenologia.Api`.

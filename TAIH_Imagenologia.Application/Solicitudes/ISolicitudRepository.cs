@@ -9,6 +9,13 @@ public interface ISolicitudRepository
     Task<EstudioCatalogo?> ObtenerEstudioActivoAsync(string codigo, CancellationToken cancellationToken);
     Task<string?> ObtenerCodigoEstudioAsync(long estudioCatalogoId, CancellationToken cancellationToken);
     Task<int?> ObtenerDuracionEstudioAsync(long estudioCatalogoId, CancellationToken cancellationToken);
+    Task<bool> ExisteModalidadActivaAsync(string codigo, CancellationToken cancellationToken);
+    Task<IReadOnlyList<EstudioProgramacionItem>> ListarEstudiosActivosAsync(
+        string? modalidadCodigo,
+        CancellationToken cancellationToken);
+    Task<IReadOnlyList<EquipoProgramacionItem>> ListarEquiposOperativosAsync(
+        string modalidadCodigo,
+        CancellationToken cancellationToken);
     Task<RealizacionConsultada?> ObtenerRealizacionAsync(long solicitudId, CancellationToken cancellationToken);
     Task<InformeConsultado?> ObtenerInformeAsync(long solicitudId, CancellationToken cancellationToken);
     Task<ResultadoRegistrarRealizacion> RegistrarRealizacionAsync(

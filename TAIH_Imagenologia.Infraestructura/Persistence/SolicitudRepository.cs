@@ -34,6 +34,57 @@ public sealed class SolicitudRepository(ImagenologiaDbContext dbContext) : ISoli
             .Select(estudio => (int?)estudio.DuracionMinutos)
             .SingleOrDefaultAsync(cancellationToken);
 
+    public Task<bool> ExisteModalidadActivaAsync(string codigo, CancellationToken cancellationToken) =>
+        dbContext.Modalidades.AsNoTracking()
+            .AnyAsync(modalidad => modalidad.Activa && modalidad.Codigo == codigo, cancellationToken);
+
+    public async Task<IReadOnlyList<EstudioProgramacionItem>> ListarEstudiosActivosAsync(
+        string? modalidadCodigo,
+        CancellationToken cancellationToken)
+    {
+        var query =
+            from estudio in dbContext.CatalogoEstudios.AsNoTracking()
+            join modalidad in dbContext.Modalidades.AsNoTracking()
+                on estudio.ModalidadId equals modalidad.Id
+            where estudio.Activo && modalidad.Activa
+            select new { estudio, modalidad };
+
+        if (modalidadCodigo is not null)
+            query = query.Where(item => item.modalidad.Codigo == modalidadCodigo);
+
+        return await query
+            .OrderBy(item => item.modalidad.Codigo)
+            .ThenBy(item => item.estudio.Nombre)
+            .Select(item => new EstudioProgramacionItem(
+                item.estudio.Id,
+                item.estudio.Codigo,
+                item.estudio.Nombre,
+                item.modalidad.Codigo,
+                item.modalidad.Nombre,
+                item.estudio.DuracionMinutos,
+                item.estudio.RequiereContraste,
+                item.estudio.Indicaciones))
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<EquipoProgramacionItem>> ListarEquiposOperativosAsync(
+        string modalidadCodigo,
+        CancellationToken cancellationToken) =>
+        await (
+            from equipo in dbContext.Equipos.AsNoTracking()
+            join modalidad in dbContext.Modalidades.AsNoTracking()
+                on equipo.ModalidadId equals modalidad.Id
+            where modalidad.Activa && modalidad.Codigo == modalidadCodigo && equipo.Estado == "operativo"
+            orderby equipo.Nombre
+            select new EquipoProgramacionItem(
+                equipo.Id,
+                equipo.Codigo,
+                equipo.Nombre,
+                modalidad.Codigo,
+                modalidad.Nombre,
+                equipo.Sala))
+            .ToListAsync(cancellationToken);
+
     public async Task<RealizacionConsultada?> ObtenerRealizacionAsync(long solicitudId, CancellationToken cancellationToken)
     {
         var row = await dbContext.EstudiosRealizados.AsNoTracking()
