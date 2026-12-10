@@ -44,4 +44,13 @@ public sealed class Solicitud
     }
 
     public void AgregarIndicaciones(string? indicaciones) => Indicaciones = indicaciones;
+
+    public void Programar()
+    {
+        if (!string.Equals(Estado, "SOLICITADA", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("Solo se pueden programar solicitudes en estado SOLICITADA.");
+
+        Estado = "PROGRAMADA";
+        ActualizadaEn = DateTime.UtcNow;
+    }
 }

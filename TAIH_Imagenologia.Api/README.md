@@ -33,3 +33,21 @@ Los módulos aceptados son `URG`, `PISO`, `QX` y `CE`; prioridades: `NORMAL`, `U
 `GET /api/solicitudes/{folioSolicitud}`
 
 Devuelve identificador público, código de estudio, estado y fecha de actualización local. Responde `404` cuando no encuentra el folio.
+
+### Programar solicitud y reservar equipo
+
+`POST /api/solicitudes/{folioSolicitud}/programacion`
+
+```json
+{
+  "data": {
+    "type": "programacionSolicitud",
+    "attributes": {
+      "equipoId": 1,
+      "fechaHoraInicio": "2026-12-11T08:00:00-06:00"
+    }
+  }
+}
+```
+
+La hora debe ser futura e incluir zona horaria. La duración se toma de `catalogo_estudios`; el equipo debe existir, estar operativo, corresponder a la modalidad y no tener mantenimiento ni otra reserva en ese intervalo. Si se guarda, la solicitud pasa a `PROGRAMADA` y la respuesta incluye la agenda, el equipo y las horas en UTC. Responde `404` si no existe la solicitud o el equipo, `409` si la solicitud ya no está pendiente o el equipo no puede reservarse, y `400` si los datos son inválidos.

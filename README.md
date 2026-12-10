@@ -14,8 +14,16 @@ API para gestionar solicitudes, programación y resultados de estudios de imagen
 ## Ejecutar
 
 ```powershell
-dotnet run --project TAIH_Imagenologia.Api
+# Configura una vez en esta computadora; usa el puerto de PostgreSQL que muestra pgAdmin.
+dotnet user-secrets set "ConnectionStrings:HspImagenologia" "Host=localhost;Port=5437;Database=hsp_imagenologia;Username=postgres;Password=TU_CONTRASEÑA" --project TAIH_Imagenologia.Api
+
+# Inicia la API en el puerto usado por Postman.
+dotnet run --project TAIH_Imagenologia.Api --launch-profile http --urls http://localhost:5027
 ```
+
+La cadena se guarda localmente con .NET User Secrets, fuera del repositorio. En otra computadora, reemplaza el puerto y la contraseña por los de su servidor PostgreSQL. El código la lee mediante `builder.Configuration.GetConnectionString("HspImagenologia")`.
+
+La API usa Npgsql y ofrece `GET /api/health/database` para comprobar la conexión.
 
 ## Compilar
 

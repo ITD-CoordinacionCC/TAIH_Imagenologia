@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using TAIH_Imagenologia.Domain.Equipos;
 using TAIH_Imagenologia.Domain.Solicitudes;
 
 namespace TAIH_Imagenologia.Infraestructura.Persistence;
@@ -8,6 +9,8 @@ public sealed class ImagenologiaDbContext(
 {
     public DbSet<Solicitud> Solicitudes => Set<Solicitud>();
     public DbSet<EstudioCatalogo> CatalogoEstudios => Set<EstudioCatalogo>();
+    public DbSet<Equipo> Equipos => Set<Equipo>();
+    public DbSet<AgendaEquipo> AgendaEquipos => Set<AgendaEquipo>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

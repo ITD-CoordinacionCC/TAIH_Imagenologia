@@ -72,4 +72,62 @@ public sealed class SolicitudesController(ISender sender) : ControllerBase
             })
         });
     }
+
+    [HttpPost("{folioSolicitud}/programacion")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> Programar(
+        string folioSolicitud,
+        [FromBody] ProgramarSolicitudEstudioRequest body,
+        CancellationToken cancellationToken)
+    {
+        var data = body.Data;
+        if (data is null || !string.Equals(data.Type, "programacionSolicitud", StringComparison.OrdinalIgnoreCase))
+            return BadRequest(new { error = "data.type debe ser 'programacionSolicitud'." });
+        var attributes = data.Attributes;
+        if (attributes is null)
+            return BadRequest(new { error = "data.attributes es obligatorio." });
+
+        try
+        {
+            var result = await sender.Send(new ProgramarSolicitudEstudioCommand(
+                folioSolicitud,
+                attributes.EquipoId,
+                attributes.FechaHoraInicio), cancellationToken);
+
+            return Ok(new
+            {
+                data = new SolicitudEstudioDocument<object>("programacionSolicitud", new
+                {
+                    solicitudId = result.SolicitudId,
+                    folioSolicitud = result.FolioSolicitud,
+                    estado = result.Estado,
+                    agendaId = result.AgendaId,
+                    equipoId = result.EquipoId,
+                    equipo = result.Equipo,
+                    sala = result.Sala,
+                    inicio = result.Inicio,
+                    fin = result.Fin
+                })
+            });
+        }
+        catch (SolicitudInvalidaException exception)
+        {
+            return BadRequest(new { error = exception.Message });
+        }
+        catch (SolicitudNoEncontradaException exception)
+        {
+            return NotFound(new { error = exception.Message });
+        }
+        catch (EquipoNoEncontradoException exception)
+        {
+            return NotFound(new { error = exception.Message });
+        }
+        catch (ProgramacionConflictException exception)
+        {
+            return Conflict(new { error = exception.Message });
+        }
+    }
 }

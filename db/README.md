@@ -19,6 +19,8 @@ Si ya ejecutaste una versión anterior de `schema.sql`, selecciona `hsp_imagenol
 
 Si una solicitud creada durante la primera prueba quedó con `folio_solicitud` vacío, ejecuta también `migrations/002_reparar_folios_vacios.sql` en esa misma base para asignarle un folio.
 
+La programación reutiliza `agenda_equipo`, la restricción de traslapes y los campos de equipo y mantenimiento del esquema inicial. No requiere una migración adicional; las solicitudes deben tener aplicada `001_solicitudes_integracion.sql` para usar el estado `PROGRAMADA`.
+
 El catálogo inicial incluye los códigos `RADIOGRAFIA`, `RADIOGRAFIA_PORTATIL`, `FLUOROSCOPIA`, `ULTRASONIDO`, `TOMOGRAFIA` y `RESONANCIA`. Sus duraciones iniciales son estimaciones editables en `catalogo_estudios`.
 
 Los identificadores de paciente, médico solicitante y radiólogo son referencias externas; no se duplican cuentas ni datos personales del expediente en esta base. El horario de un equipo tiene una restricción para impedir reservaciones simultáneas. La regla de no agendar equipos fuera de servicio o en mantenimiento también debe validarse al crear la agenda en la aplicación.
