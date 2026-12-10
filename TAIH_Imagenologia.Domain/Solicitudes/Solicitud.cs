@@ -16,6 +16,7 @@ public sealed class Solicitud
     public string Prioridad { get; private set; } = string.Empty;
     public string Estado { get; private set; } = string.Empty;
     public string? Indicaciones { get; private set; }
+    public string? MotivoCancelacion { get; private set; }
     public DateTime CreadaEn { get; private set; }
     public DateTime ActualizadaEn { get; private set; }
 
@@ -70,5 +71,16 @@ public sealed class Solicitud
 
         Estado = "INFORMADA";
         ActualizadaEn = fechaFirmaUtc;
+    }
+
+    public void Cancelar(string motivo)
+    {
+        if (!string.Equals(Estado, "SOLICITADA", StringComparison.OrdinalIgnoreCase) &&
+            !string.Equals(Estado, "PROGRAMADA", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("Solo se pueden cancelar solicitudes SOLICITADA o PROGRAMADA.");
+
+        Estado = "CANCELADA";
+        MotivoCancelacion = motivo;
+        ActualizadaEn = DateTime.UtcNow;
     }
 }

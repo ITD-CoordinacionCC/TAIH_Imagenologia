@@ -13,7 +13,8 @@ public sealed record SolicitudConsultada(
     string Estado,
     string FechaActualizacion,
     RealizacionConsultada? Realizacion,
-    InformeConsultado? Informe);
+    InformeConsultado? Informe,
+    string? MotivoCancelacion);
 
 public sealed record RealizacionConsultada(
     string AccessionNumber,
@@ -55,6 +56,7 @@ public sealed class ConsultarSolicitudEstudioHandler(ISolicitudRepository solici
             CrearSolicitudEstudioHandler.EstadoApi(solicitud.Estado),
             fechaLocal.ToString("yyyy-MM-dd'T'HH:mm:ss", CultureInfo.InvariantCulture),
             realizacion,
-            informe);
+            informe,
+            solicitud.MotivoCancelacion);
     }
 }

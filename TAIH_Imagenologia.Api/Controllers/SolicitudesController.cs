@@ -69,6 +69,7 @@ public sealed class SolicitudesController(ISender sender) : ControllerBase
                 estudio = result.Estudio,
                 estado = result.Estado,
                 fechaActualizacion = result.FechaActualizacion,
+                motivoCancelacion = result.MotivoCancelacion,
                 realizacion = result.Realizacion is null ? null : new
                 {
                     accessionNumber = result.Realizacion.AccessionNumber,
@@ -87,6 +88,54 @@ public sealed class SolicitudesController(ISender sender) : ControllerBase
                 }
             })
         });
+    }
+
+    [HttpPatch("{folioSolicitud}/cancelacion")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> Cancelar(
+        string folioSolicitud,
+        [FromBody] CancelarSolicitudEstudioRequest body,
+        CancellationToken cancellationToken)
+    {
+        var data = body.Data;
+        if (data is null || !string.Equals(data.Type, "cancelacionSolicitud", StringComparison.OrdinalIgnoreCase))
+            return BadRequest(new { error = "data.type debe ser 'cancelacionSolicitud'." });
+        var attributes = data.Attributes;
+        if (attributes is null)
+            return BadRequest(new { error = "data.attributes es obligatorio." });
+
+        try
+        {
+            var result = await sender.Send(new CancelarSolicitudEstudioCommand(
+                folioSolicitud, attributes.MotivoCancelacion), cancellationToken);
+
+            return Ok(new
+            {
+                data = new SolicitudEstudioDocument<object>("cancelacionSolicitud", new
+                {
+                    solicitudId = result.SolicitudId,
+                    folioSolicitud = result.FolioSolicitud,
+                    estado = result.Estado,
+                    motivoCancelacion = result.MotivoCancelacion,
+                    fechaActualizacion = result.FechaActualizacion
+                })
+            });
+        }
+        catch (SolicitudInvalidaException exception)
+        {
+            return BadRequest(new { error = exception.Message });
+        }
+        catch (SolicitudNoEncontradaException exception)
+        {
+            return NotFound(new { error = exception.Message });
+        }
+        catch (CancelacionConflictException exception)
+        {
+            return Conflict(new { error = exception.Message });
+        }
     }
 
     [HttpPost("{folioSolicitud}/informe")]

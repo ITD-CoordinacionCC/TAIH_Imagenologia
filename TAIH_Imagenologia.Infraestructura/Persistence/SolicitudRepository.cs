@@ -143,7 +143,8 @@ public sealed class SolicitudRepository(ImagenologiaDbContext dbContext) : ISoli
     {
         await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
         var solicitud = await dbContext.Solicitudes
-            .SingleOrDefaultAsync(item => item.FolioSolicitud == folioSolicitud, cancellationToken);
+            .FromSqlInterpolated($"SELECT * FROM solicitudes WHERE folio_solicitud = {folioSolicitud} FOR UPDATE")
+            .SingleOrDefaultAsync(cancellationToken);
         if (solicitud is null)
             return new(EstadoRegistroRealizacion.SolicitudNoEncontrada);
         if (string.Equals(solicitud.Estado, "REALIZADA", StringComparison.OrdinalIgnoreCase))
@@ -192,7 +193,8 @@ public sealed class SolicitudRepository(ImagenologiaDbContext dbContext) : ISoli
     {
         await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
         var solicitud = await dbContext.Solicitudes
-            .SingleOrDefaultAsync(item => item.FolioSolicitud == folioSolicitud, cancellationToken);
+            .FromSqlInterpolated($"SELECT * FROM solicitudes WHERE folio_solicitud = {folioSolicitud} FOR UPDATE")
+            .SingleOrDefaultAsync(cancellationToken);
         if (solicitud is null)
             return new(EstadoRegistroInforme.SolicitudNoEncontrada);
         if (string.Equals(solicitud.Estado, "INFORMADA", StringComparison.OrdinalIgnoreCase))
@@ -233,6 +235,52 @@ public sealed class SolicitudRepository(ImagenologiaDbContext dbContext) : ISoli
         }
     }
 
+    public async Task<ResultadoCancelarSolicitud> CancelarSolicitudAsync(
+        string folioSolicitud,
+        string motivoCancelacion,
+        CancellationToken cancellationToken)
+    {
+        await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+        var solicitud = await dbContext.Solicitudes
+            .FromSqlInterpolated($"SELECT * FROM solicitudes WHERE folio_solicitud = {folioSolicitud} FOR UPDATE")
+            .SingleOrDefaultAsync(cancellationToken);
+        if (solicitud is null)
+            return new(EstadoCancelacionSolicitud.SolicitudNoEncontrada);
+
+        if (string.Equals(solicitud.Estado, "CANCELADA", StringComparison.OrdinalIgnoreCase))
+            return new(
+                EstadoCancelacionSolicitud.YaCancelada,
+                solicitud.SolicitudUuid,
+                solicitud.FolioSolicitud,
+                solicitud.MotivoCancelacion ?? motivoCancelacion,
+                solicitud.ActualizadaEn);
+
+        if (!string.Equals(solicitud.Estado, "SOLICITADA", StringComparison.OrdinalIgnoreCase) &&
+            !string.Equals(solicitud.Estado, "PROGRAMADA", StringComparison.OrdinalIgnoreCase))
+            return new(EstadoCancelacionSolicitud.EstadoNoCancelable);
+
+        if (string.Equals(solicitud.Estado, "PROGRAMADA", StringComparison.OrdinalIgnoreCase))
+        {
+            var agenda = await dbContext.AgendaEquipos.SingleOrDefaultAsync(
+                item => item.SolicitudId == solicitud.Id && item.Estado == "programada",
+                cancellationToken);
+            if (agenda is null)
+                return new(EstadoCancelacionSolicitud.AgendaNoEncontrada);
+            agenda.Cancelar();
+        }
+
+        solicitud.Cancelar(motivoCancelacion);
+        await dbContext.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+
+        return new(
+            EstadoCancelacionSolicitud.Cancelada,
+            solicitud.SolicitudUuid,
+            solicitud.FolioSolicitud,
+            solicitud.MotivoCancelacion,
+            solicitud.ActualizadaEn);
+    }
+
     public async Task<ResultadoReservarEquipo> ReservarEquipoAsync(
         long solicitudId,
         long equipoId,
@@ -243,7 +291,8 @@ public sealed class SolicitudRepository(ImagenologiaDbContext dbContext) : ISoli
         await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
 
         var solicitud = await dbContext.Solicitudes
-            .SingleOrDefaultAsync(item => item.Id == solicitudId, cancellationToken);
+            .FromSqlInterpolated($"SELECT * FROM solicitudes WHERE solicitud_id = {solicitudId} FOR UPDATE")
+            .SingleOrDefaultAsync(cancellationToken);
         if (solicitud is null)
             return new(EstadoReservaEquipo.SolicitudNoEncontrada);
         if (!string.Equals(solicitud.Estado, "SOLICITADA", StringComparison.OrdinalIgnoreCase))

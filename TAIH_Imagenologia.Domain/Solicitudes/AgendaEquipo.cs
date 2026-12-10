@@ -32,4 +32,12 @@ public sealed class AgendaEquipo
 
         Estado = "realizada";
     }
+
+    public void Cancelar()
+    {
+        if (!string.Equals(Estado, "programada", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("Solo se pueden cancelar agendas programadas.");
+
+        Estado = "cancelada";
+    }
 }

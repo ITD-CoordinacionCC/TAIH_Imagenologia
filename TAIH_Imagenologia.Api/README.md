@@ -152,3 +152,20 @@ Los tres identificadores son obligatorios; `observaciones` es opcional. Solo se 
 Solo se acepta una solicitud `REALIZADA`. El endpoint guarda el informe como firmado, actualiza la solicitud a `INFORMADA` y registra `firmado_en` en UTC dentro de una transacción. Cada estudio admite un solo informe firmado; un segundo intento responde `409`. Responde `404` si no existe el folio, `409` si el estudio no está realizado o ya tiene informe, y `400` si los campos faltan o no son válidos.
 
 El `GET /api/solicitudes/{folioSolicitud}` incluye `realizacion` con las referencias DICOM/PACS e `informe` con `hallazgos`, `impresion`, UUID del radiólogo y fecha de interpretación; antes de firmar, `informe` es `null`.
+
+### Cancelar una solicitud
+
+`PATCH /api/solicitudes/{folioSolicitud}/cancelacion`
+
+```json
+{
+  "data": {
+    "type": "cancelacionSolicitud",
+    "attributes": {
+      "motivoCancelacion": "El médico solicitante ya no requiere el estudio."
+    }
+  }
+}
+```
+
+Solo se pueden cancelar solicitudes `SOLICITADA` o `PROGRAMADA`. Si ya estaba programada, la misma transacción marca su agenda como `cancelada` para liberar el equipo. Si ya fue realizada o informada, responde `409`; si el folio no existe, responde `404`.

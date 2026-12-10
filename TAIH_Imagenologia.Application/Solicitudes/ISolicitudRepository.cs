@@ -31,6 +31,10 @@ public interface ISolicitudRepository
         string hallazgos,
         string impresion,
         CancellationToken cancellationToken);
+    Task<ResultadoCancelarSolicitud> CancelarSolicitudAsync(
+        string folioSolicitud,
+        string motivoCancelacion,
+        CancellationToken cancellationToken);
     Task<bool> InsertarAsync(Solicitud solicitud, CancellationToken cancellationToken);
     Task<ResultadoReservarEquipo> ReservarEquipoAsync(
         long solicitudId,
@@ -69,3 +73,19 @@ public sealed record ResultadoRegistrarInforme(
     long? InformeId = null,
     long? EstudioRealizadoId = null,
     DateTime? FechaFirmaUtc = null);
+
+public enum EstadoCancelacionSolicitud
+{
+    Cancelada,
+    YaCancelada,
+    SolicitudNoEncontrada,
+    EstadoNoCancelable,
+    AgendaNoEncontrada
+}
+
+public sealed record ResultadoCancelarSolicitud(
+    EstadoCancelacionSolicitud Estado,
+    Guid? SolicitudId = null,
+    string? FolioSolicitud = null,
+    string? MotivoCancelacion = null,
+    DateTime? ActualizadaEnUtc = null);
