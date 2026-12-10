@@ -24,6 +24,8 @@ public static class DependencyInjection
             options.UseNpgsql(connectionString));
         services.AddScoped<TAIH_Imagenologia.Application.Solicitudes.ISolicitudRepository,
             Persistence.SolicitudRepository>();
+        services.AddScoped<TAIH_Imagenologia.Application.Equipos.IMantenimientoEquipoRepository,
+            Persistence.MantenimientoEquipoRepository>();
 
         return services;
     }

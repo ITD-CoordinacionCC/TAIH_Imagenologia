@@ -14,6 +14,52 @@ Opcionalmente filtra por código de modalidad, por ejemplo `GET /api/catalogo/es
 
 El parámetro `modalidad` es obligatorio y acepta códigos activos como `RX`, `US`, `CT` o `MR`. Devuelve equipos cuyo estado actual es `operativo`, con su ID, código, nombre y sala; usa el ID como `equipoId` al programar. La disponibilidad durante un periodo de mantenimiento se valida al reservar y tendrá su consulta administrativa en el siguiente paso.
 
+## Mantenimiento de equipos
+
+### Programar mantenimiento
+
+`POST /api/equipos/{equipoId}/mantenimientos`
+
+```json
+{
+  "data": {
+    "type": "mantenimientoEquipo",
+    "attributes": {
+      "tipo": "preventivo",
+      "inicioProgramado": "2026-12-12T09:00:00-06:00",
+      "finProgramado": "2026-12-12T11:00:00-06:00",
+      "observaciones": "Revisión programada",
+      "responsableId": "tecnico-123"
+    }
+  }
+}
+```
+
+El equipo debe estar operativo y el inicio debe ser futuro. La API rechaza el periodo (`409`) si se cruza con una agenda o con otro mantenimiento activo. Los tipos válidos son `preventivo`, `correctivo` y `revision`.
+
+### Consultar mantenimientos
+
+`GET /api/equipos/{equipoId}/mantenimientos`
+
+Devuelve los mantenimientos del equipo ordenados por fecha de inicio descendente, incluidos los completados y cancelados.
+
+### Completar o cancelar mantenimiento
+
+`PATCH /api/equipos/{equipoId}/mantenimientos/{mantenimientoId}`
+
+```json
+{
+  "data": {
+    "type": "mantenimientoEquipo",
+    "attributes": {
+      "estado": "completado"
+    }
+  }
+}
+```
+
+`estado` acepta `completado` o `cancelado`. Solo se permite actualizar mantenimientos en estado `programado` o `en_proceso`; al cancelar, su periodo deja de bloquear reservas.
+
 ## Primer contrato: solicitudes de estudios
 
 Antes de ejecutar una base creada con el esquema anterior, aplica `db/migrations/001_solicitudes_integracion.sql` en pgAdmin. Después inicia la API desde Visual Studio o con `dotnet run --project TAIH_Imagenologia.Api`.

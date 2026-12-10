@@ -11,6 +11,7 @@ public sealed class ImagenologiaDbContext(
     public DbSet<EstudioCatalogo> CatalogoEstudios => Set<EstudioCatalogo>();
     public DbSet<Equipo> Equipos => Set<Equipo>();
     public DbSet<Modalidad> Modalidades => Set<Modalidad>();
+    public DbSet<MantenimientoEquipo> MantenimientosEquipo => Set<MantenimientoEquipo>();
     public DbSet<AgendaEquipo> AgendaEquipos => Set<AgendaEquipo>();
     public DbSet<EstudioRealizado> EstudiosRealizados => Set<EstudioRealizado>();
     public DbSet<InformeRadiologico> InformesRadiologicos => Set<InformeRadiologico>();

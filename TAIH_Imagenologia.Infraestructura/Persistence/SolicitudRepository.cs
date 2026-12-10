@@ -249,8 +249,9 @@ public sealed class SolicitudRepository(ImagenologiaDbContext dbContext) : ISoli
         if (!string.Equals(solicitud.Estado, "SOLICITADA", StringComparison.OrdinalIgnoreCase))
             return new(EstadoReservaEquipo.SolicitudNoProgramable);
 
-        var equipo = await dbContext.Equipos.AsNoTracking()
-            .SingleOrDefaultAsync(item => item.Id == equipoId, cancellationToken);
+        var equipo = await dbContext.Equipos
+            .FromSqlInterpolated($"SELECT * FROM equipos WHERE equipo_id = {equipoId} FOR UPDATE")
+            .SingleOrDefaultAsync(cancellationToken);
         if (equipo is null)
             return new(EstadoReservaEquipo.EquipoNoEncontrado);
         if (!string.Equals(equipo.Estado, "operativo", StringComparison.OrdinalIgnoreCase))
