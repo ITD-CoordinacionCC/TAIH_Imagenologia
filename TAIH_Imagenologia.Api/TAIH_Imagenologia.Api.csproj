@@ -8,13 +8,17 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.14" />
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.OpenIdConnect" Version="10.0.14" />
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.14" />
     <PackageReference Include="MediatR" Version="12.5.0" />
+    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\TAIH_Imagenologia.Application\TAIH_Imagenologia.Application.csproj" />
     <ProjectReference Include="..\TAIH_Imagenologia.Infraestructura\TAIH_Imagenologia.Infraestructura.csproj" />
+    <ProjectReference Include="..\external\TAIH_Seguridad\src\TAIH.Seguridad.SecurityLibrary\TAIH.Seguridad.SecurityLibrary.csproj" />
   </ItemGroup>
 
 </Project>

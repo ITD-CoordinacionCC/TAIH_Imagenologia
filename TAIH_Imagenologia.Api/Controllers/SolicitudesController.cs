@@ -1,6 +1,8 @@
 using MediatR;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using TAIH_Imagenologia.Api.Contracts;
+using TAIH_Imagenologia.Api.Security;
 using TAIH_Imagenologia.Application.Integracion.Expediente;
 using TAIH_Imagenologia.Application.Solicitudes;
 
@@ -8,9 +10,13 @@ namespace TAIH_Imagenologia.Api.Controllers;
 
 [ApiController]
 [Route("api/solicitudes")]
-public sealed class SolicitudesController(ISender sender) : ControllerBase
+public sealed class SolicitudesController(
+    ISender sender,
+    IConfiguration configuration,
+    IWebHostEnvironment environment) : ControllerBase
 {
     [HttpPost]
+    [Authorize(Policy = ImgAuthorizationPolicies.CrearSolicitud)]
     [ProducesResponseType(typeof(SolicitudEstudioDocument<object>), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> Crear(
@@ -21,6 +27,17 @@ public sealed class SolicitudesController(ISender sender) : ControllerBase
             return BadRequest(new { error = "data.type debe ser 'solicitudEstudio'." });
 
         var attributes = body.Data!.Attributes!;
+        if (User.IsInRole(ImgAuthorizationPolicies.RolServicio))
+        {
+            if (!ImgAuthorizationPolicies.ServicioPuedeInvocarModulo(User, attributes.ModuloOrigen))
+                return Forbid();
+        }
+        else if (!string.Equals(attributes.ModuloOrigen, "IMG", StringComparison.Ordinal) &&
+                 !(environment.IsDevelopment() && configuration.GetValue<bool>("Seguridad:PermitirSolicitudesDePrueba")))
+        {
+            return Forbid();
+        }
+
         try
         {
             var result = await sender.Send(new CrearSolicitudEstudioCommand(
@@ -53,6 +70,7 @@ public sealed class SolicitudesController(ISender sender) : ControllerBase
     }
 
     [HttpGet]
+    [Authorize(Policy = ImgAuthorizationPolicies.Personal)]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> Listar(
@@ -103,6 +121,7 @@ public sealed class SolicitudesController(ISender sender) : ControllerBase
     }
 
     [HttpGet("{folioSolicitud}")]
+    [Authorize(Policy = ImgAuthorizationPolicies.LecturaModulo)]
     [ProducesResponseType(typeof(SolicitudEstudioDocument<object>), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Consultar(string folioSolicitud, CancellationToken cancellationToken)
@@ -110,6 +129,9 @@ public sealed class SolicitudesController(ISender sender) : ControllerBase
         var result = await sender.Send(new ConsultarSolicitudEstudioQuery(folioSolicitud), cancellationToken);
         if (result is null)
             return NotFound(new { error = "No existe una solicitud con ese folio." });
+        if (User.IsInRole(ImgAuthorizationPolicies.RolServicio) &&
+            !ImgAuthorizationPolicies.ServicioPuedeInvocarModulo(User, result.ModuloOrigen))
+            return Forbid();
 
         return Ok(new
         {
@@ -185,6 +207,7 @@ public sealed class SolicitudesController(ISender sender) : ControllerBase
     }
 
     [HttpPut("{folioSolicitud}/atencion-paciente")]
+    [Authorize(Policy = ImgAuthorizationPolicies.Personal)]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -243,6 +266,7 @@ public sealed class SolicitudesController(ISender sender) : ControllerBase
     }
 
     [HttpPatch("{folioSolicitud}/estado")]
+    [Authorize(Policy = ImgAuthorizationPolicies.Personal)]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -289,6 +313,7 @@ public sealed class SolicitudesController(ISender sender) : ControllerBase
     }
 
     [HttpPatch("{folioSolicitud}/cancelacion")]
+    [Authorize(Policy = ImgAuthorizationPolicies.Personal)]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -337,6 +362,7 @@ public sealed class SolicitudesController(ISender sender) : ControllerBase
     }
 
     [HttpPost("{folioSolicitud}/informe")]
+    [Authorize(Policy = ImgAuthorizationPolicies.Personal)]
     [ProducesResponseType(StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -397,6 +423,7 @@ public sealed class SolicitudesController(ISender sender) : ControllerBase
     }
 
     [HttpPost("{folioSolicitud}/realizacion")]
+    [Authorize(Policy = ImgAuthorizationPolicies.Personal)]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -452,6 +479,7 @@ public sealed class SolicitudesController(ISender sender) : ControllerBase
     }
 
     [HttpPost("{folioSolicitud}/programacion")]
+    [Authorize(Policy = ImgAuthorizationPolicies.Personal)]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -510,6 +538,7 @@ public sealed class SolicitudesController(ISender sender) : ControllerBase
     }
 
     [HttpPost("{folioSolicitud}/envio-expediente")]
+    [Authorize(Policy = ImgAuthorizationPolicies.Personal)]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]

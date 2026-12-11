@@ -163,10 +163,81 @@
       badge.innerHTML = `<i class="bi bi-${conectada ? "database-check" : "database-exclamation"} me-1"></i>` +
         (conectada ? "API y base conectadas" : "API sin base de datos");
     } catch (e) {
+      if (e.status === 401) {
+        badge.className = "badge rounded-pill text-bg-warning";
+        badge.innerHTML = '<i class="bi bi-person-lock me-1"></i>Inicia sesión para usar la API';
+        return;
+      }
       badge.className = "badge rounded-pill text-bg-danger";
       badge.innerHTML = '<i class="bi bi-plug me-1"></i>API no disponible';
       badge.title = e.message;
     }
+  }
+
+  async function actualizarSesion() {
+    const tokenLocal = CFG.TOKEN_LOCAL_HABILITADO && CFG.MODO_DESARROLLO &&
+      ["localhost", "127.0.0.1"].includes(window.location.hostname);
+    if (!CFG.SSO_HABILITADO && !tokenLocal) return;
+    const login = document.getElementById("btnLogin");
+    const loginLocal = document.getElementById("btnLoginLocal");
+    const logout = document.getElementById("btnLogout");
+    const usuario = document.getElementById("usuarioSesion");
+    if (CFG.SSO_HABILITADO) {
+      login.classList.remove("d-none");
+      login.onclick = API.login;
+    } else {
+      loginLocal.classList.remove("d-none");
+      loginLocal.onclick = () => bootstrap.Modal.getOrCreateInstance(document.getElementById("localLoginModal")).show();
+    }
+    try {
+      const sesion = await API.authStatus();
+      usuario.textContent = sesion.usuario || "Sesión activa";
+      usuario.classList.remove("d-none");
+      logout.classList.remove("d-none");
+      logout.onclick = tokenLocal && !CFG.SSO_HABILITADO
+        ? () => { API.logoutLocal(); window.location.reload(); }
+        : API.logout;
+      login.classList.add("d-none");
+      loginLocal.classList.add("d-none");
+    } catch (error) {
+      if (error.status === 401) {
+        login.textContent = "Iniciar sesión con Seguridad";
+        return;
+      }
+      if (CFG.SSO_HABILITADO) {
+        login.textContent = "No se pudo consultar la sesión";
+        login.title = error.message;
+      }
+    }
+  }
+
+  function configurarLoginLocal() {
+    if (!(CFG.TOKEN_LOCAL_HABILITADO && CFG.MODO_DESARROLLO &&
+      ["localhost", "127.0.0.1"].includes(window.location.hostname))) return;
+
+    const form = document.getElementById("localLoginForm");
+    const error = document.getElementById("localLoginError");
+    const boton = form.querySelector('button[type="submit"]');
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      error.classList.add("d-none");
+      boton.disabled = true;
+      try {
+        await API.loginLocal(
+          document.getElementById("localLoginUser").value.trim(),
+          document.getElementById("localLoginPassword").value
+        );
+        bootstrap.Modal.getOrCreateInstance(document.getElementById("localLoginModal")).hide();
+        await actualizarSesion();
+        await verificarApi();
+        router();
+      } catch (e) {
+        error.textContent = e.message;
+        error.classList.remove("d-none");
+      } finally {
+        boton.disabled = false;
+      }
+    });
   }
 
   // ------------------------------------------------------------------ router
@@ -913,6 +984,8 @@
 
   // ------------------------------------------------------------------ inicio
   window.addEventListener("hashchange", router);
+  configurarLoginLocal();
+  actualizarSesion();
   verificarApi();
   router();
 })();

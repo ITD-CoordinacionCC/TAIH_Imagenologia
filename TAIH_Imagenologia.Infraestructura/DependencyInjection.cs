@@ -32,9 +32,15 @@ public static class DependencyInjection
         services.AddScoped<TAIH_Imagenologia.Application.Equipos.IMantenimientoEquipoRepository,
             MantenimientoEquipoRepository>();
         services.AddScoped<IDatabaseHealthRepository, DatabaseHealthRepository>();
-        var expedienteHttpClient = new HttpClient { Timeout = TimeSpan.FromSeconds(12) };
-        services.AddSingleton<TAIH_Imagenologia.Application.Integracion.Expediente.IExpedienteDocumentosClient>(
-            _ => new ExpedienteDocumentosClient(expedienteHttpClient, configuration));
+        services.AddHttpClient("ExpedienteDocumentos", client => client.Timeout = TimeSpan.FromSeconds(12));
+        services.AddHttpClient("SeguridadToken", client => client.Timeout = TimeSpan.FromSeconds(12));
+        services.AddSingleton<SeguridadServiceTokenProvider>();
+        services.AddTransient<TAIH_Imagenologia.Application.Integracion.Expediente.IExpedienteDocumentosClient>(provider =>
+            new ExpedienteDocumentosClient(
+                provider.GetRequiredService<IHttpClientFactory>().CreateClient("ExpedienteDocumentos"),
+                configuration,
+                provider.GetRequiredService<Microsoft.Extensions.Hosting.IHostEnvironment>(),
+                provider.GetRequiredService<SeguridadServiceTokenProvider>()));
 
         return services;
     }

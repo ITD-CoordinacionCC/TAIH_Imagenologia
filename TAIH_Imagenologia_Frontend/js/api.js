@@ -2,6 +2,8 @@
 // { data: { type, attributes } } que espera el backend.
 (function () {
   const BASE = window.APP_CONFIG.API_BASE_URL.replace(/\/$/, "");
+  const SEGURIDAD_BASE = window.APP_CONFIG.SEGURIDAD_BASE_URL.replace(/\/$/, "");
+  let accessTokenEnMemoria = null;
 
   class ApiError extends Error {
     constructor(status, message) {
@@ -25,7 +27,12 @@
   }
 
   async function request(method, path, body) {
-    const options = { method, headers: { Accept: "application/json" } };
+    const options = {
+      method,
+      headers: { Accept: "application/json" },
+      credentials: window.APP_CONFIG.SSO_HABILITADO ? "include" : "omit"
+    };
+    if (accessTokenEnMemoria) options.headers.Authorization = `Bearer ${accessTokenEnMemoria}`;
     if (body !== undefined) {
       options.headers["Content-Type"] = "application/json";
       options.body = JSON.stringify(body);
@@ -51,8 +58,30 @@
   const doc = (type, attributes) => ({ data: { type, attributes } });
   const enc = encodeURIComponent;
 
+  async function loginLocal(nombreUsuario, password) {
+    let response;
+    try {
+      response = await fetch(`${SEGURIDAD_BASE}/api/auth/login`, {
+        method: "POST",
+        headers: { Accept: "application/json", "Content-Type": "application/json" },
+        body: JSON.stringify({ nombreUsuario, password })
+      });
+    } catch {
+      throw new ApiError(0, `No se pudo conectar con el simulador local (${SEGURIDAD_BASE}).`);
+    }
+    const data = await response.json().catch(() => null);
+    if (!response.ok) throw new ApiError(response.status, mensajeError(response.status, data));
+    accessTokenEnMemoria = data?.data?.attributes?.accessToken;
+    if (!accessTokenEnMemoria) throw new ApiError(500, "El simulador no devolvió un accessToken.");
+  }
+
   window.ImgApi = {
     ApiError,
+    authStatus: () => request("GET", "/auth/me"),
+    loginLocal,
+    logoutLocal: () => { accessTokenEnMemoria = null; },
+    login: () => { window.location.href = BASE + "/auth/login"; },
+    logout: () => { window.location.href = BASE + "/auth/logout"; },
     health: () => request("GET", "/api/health/database"),
     listarPacientes: () => request("GET", "/api/pacientes"),
     listarPersonal: () => request("GET", "/api/personal"),

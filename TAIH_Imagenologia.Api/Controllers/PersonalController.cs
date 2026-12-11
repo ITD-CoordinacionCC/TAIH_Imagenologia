@@ -1,10 +1,13 @@
 using MediatR;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using TAIH_Imagenologia.Application.Personal;
+using TAIH_Imagenologia.Api.Security;
 
 namespace TAIH_Imagenologia.Api.Controllers;
 
 [ApiController]
+[Authorize(Policy = ImgAuthorizationPolicies.Personal)]
 [Route("api/personal")]
 public sealed class PersonalController(ISender sender) : ControllerBase
 {

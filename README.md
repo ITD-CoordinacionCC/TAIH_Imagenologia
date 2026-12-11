@@ -27,6 +27,9 @@ Las dependencias apuntan hacia el núcleo: **API → Application → Domain**. I
 ## Ejecutar
 
 ```powershell
+# Si ya clonaste el repositorio, trae la librería de protecciones compartida.
+git submodule update --init --recursive
+
 # Configura una vez en esta computadora; usa el puerto de PostgreSQL que muestra pgAdmin.
 dotnet user-secrets set "ConnectionStrings:HspImagenologia" "Host=localhost;Port=5437;Database=hsp_imagenologia;Username=postgres;Password=TU_CONTRASEÑA" --project TAIH_Imagenologia.Api
 
@@ -37,6 +40,81 @@ dotnet run --project TAIH_Imagenologia.Api --launch-profile http --urls http://l
 La cadena se guarda localmente con .NET User Secrets, fuera del repositorio. En otra computadora, reemplaza el puerto y la contraseña por los de su servidor PostgreSQL. El código la lee mediante `builder.Configuration.GetConnectionString("HspImagenologia")`.
 
 La API usa Npgsql y ofrece `GET /api/health/database` para comprobar la conexión.
+
+## Seguridad e integración con SEG
+
+La API valida tokens RS256 de SEG usando Discovery/JWKS (`iss=hospital-seguridad`, `aud=hospital-api`) y aplica roles IMG. También integra `TAIH.Seguridad.SecurityLibrary` como submódulo para límites de peticiones, cabeceras, tamaño/tiempo de solicitudes, filtro de red y CORS. Las rutas clínicas requieren token; sin token responden `401`, y con token sin rol responden `403`.
+
+La dependencia está fijada por submódulo. Después de `git pull`, ejecuta `git submodule update --init --recursive`; GitHub Actions también la descarga para compilar.
+
+### Prueba local de token (simulador de desarrollo)
+
+Mientras Seguridad no publique su ambiente en red, pueden probar el validador con `tools/seguridad-local.js`. El simulador solo escucha en `127.0.0.1:5089`, emite tokens RS256 y no requiere registrar una aplicación web ni configurar `client_id` o `client_secret`. Credenciales locales: `medico` / `123`. No representa a SEG y nunca se debe exponer ni usar en producción.
+
+Abre una terminal en la raíz del repositorio y déjala corriendo:
+
+```powershell
+node tools/seguridad-local.js
+```
+
+En otra terminal configura la API para usar el simulador y reinicia Imagenología:
+
+```powershell
+dotnet user-secrets set "Seguridad:AutenticacionHabilitada" "true" --project TAIH_Imagenologia.Api
+dotnet user-secrets set "Seguridad:Url" "http://127.0.0.1:5089" --project TAIH_Imagenologia.Api
+dotnet run --project TAIH_Imagenologia.Api --launch-profile http --urls http://localhost:5027
+```
+
+`appsettings.Development.json` permite solicitudes ficticias desde el formulario local. Esa excepción solo se aplica con `ASPNETCORE_ENVIRONMENT=Development`; en otros ambientes los módulos deben autenticarse como `SERVICIO` y el claim `modulo` debe coincidir con `moduloOrigen` (`HOS`, `QX`, `URG` o `CE`). Las consultas externas por folio solo devuelven solicitudes de ese módulo.
+
+En Postman envía primero `POST http://127.0.0.1:5089/api/auth/login`, `Content-Type: application/json`, con este body:
+
+```json
+{
+  "nombreUsuario": "medico",
+  "password": "123"
+}
+```
+
+Copia `data.attributes.accessToken`. Luego envía `GET http://localhost:5027/api/catalogo/estudios` con **Authorization → Bearer Token**. Debe responder `200`; sin token debe responder `401`. La base de datos de Imagenología debe estar disponible para consultar el catálogo.
+
+El simulador crea una llave nueva cada vez que se inicia. Si lo reinicias, reinicia también la API para que vuelva a cargar el JWKS. No compartas el token.
+
+La interfaz también puede iniciar sesión localmente con el simulador desde **Entrar (prueba local)**. El token se guarda solo en memoria JavaScript; al recargar la página hay que volver a iniciar sesión. Esta opción solo aparece en `localhost` o `127.0.0.1` y con `MODO_DESARROLLO` habilitado.
+
+### Activar SSO y llamadas a Expediente
+
+Para el sistema integrado, soliciten a SEG el registro de Imagenología como aplicación `CONFIDENCIAL` del módulo `IMG`, con acceso OIDC y tokens de servicio. En un origen HTTPS estable registren estas URI exactas:
+
+- Retorno: `https://<origen-imagenologia>/signin-oidc`
+- Cierre de sesión: `https://<origen-imagenologia>/signout-callback-oidc`
+- Inicio: `https://<origen-imagenologia>/`
+
+El frontend y la API deben publicarse bajo el mismo origen mediante un proxy inverso. La API usa cookie HttpOnly para SSO y valida claims de rol del access token firmado por SEG; el token queda del lado servidor. El almacén actual de tickets SSO es en memoria, por lo que está preparado para una instancia; antes de escalar a varias instancias hay que conectarlo a un almacén distribuido.
+
+Configura los valores no secretos por ambiente y guarda los secretos con User Secrets durante desarrollo o en el gestor de secretos del despliegue:
+
+```powershell
+dotnet user-secrets set "Seguridad:AutenticacionHabilitada" "true" --project TAIH_Imagenologia.Api
+dotnet user-secrets set "Seguridad:SsoHabilitado" "true" --project TAIH_Imagenologia.Api
+dotnet user-secrets set "Seguridad:Url" "https://<host-seguridad>" --project TAIH_Imagenologia.Api
+dotnet user-secrets set "Seguridad:ClientId" "<client-id-oidc>" --project TAIH_Imagenologia.Api
+dotnet user-secrets set "Seguridad:ClientSecret" "<secreto-oidc>" --project TAIH_Imagenologia.Api
+dotnet user-secrets set "Seguridad:Servicio:ClientId" "<client-id-servicio>" --project TAIH_Imagenologia.Api
+dotnet user-secrets set "Seguridad:Servicio:ClientSecret" "<secreto-servicio>" --project TAIH_Imagenologia.Api
+dotnet user-secrets set "Api:PublicUrl" "https://<origen-imagenologia>" --project TAIH_Imagenologia.Api
+dotnet user-secrets set "Frontend:Url" "https://<origen-imagenologia>" --project TAIH_Imagenologia.Api
+dotnet user-secrets set "Seguridad:Proteccion:OrigenesPermitidos:0" "https://<origen-imagenologia>" --project TAIH_Imagenologia.Api
+dotnet user-secrets set "Expediente:BaseUrl" "https://<url-expediente>" --project TAIH_Imagenologia.Api
+```
+
+Si SEG habilita Client Credentials en el mismo cliente confidencial OIDC, se pueden omitir las dos claves `Seguridad:Servicio:*`; el proveedor reutilizará `Seguridad:ClientId` y `Seguridad:ClientSecret`. La API obtiene `POST /connect/token`, reutiliza el token hasta un minuto antes de que venza y lo envía al backend de Expediente. El antiguo `Expediente:BearerToken` solo se admite en Development para compatibilidad local. **No sustituyan los marcadores por secretos en archivos, commits, capturas o chats.**
+
+Para una API detrás de proxy, configura `ForwardedHeaders:KnownProxies:0` con la IP del proxy para que OIDC genere los callbacks HTTPS correctos. En ambientes distintos de Development, la API exige `Seguridad:Url` y `Api:PublicUrl` HTTPS.
+
+La autorización aplica los roles acordados `IMG_MEDICO_SOLICITANTE`, `IMG_PERSONAL_IMAGENOLOGIA` e `IMG_ADMIN`; las operaciones de gestión quedan para personal de Imagenología/admin. Los servicios de `QX`, `HOS`, `URG` y `CE` solo pueden crear solicitudes con su propio código de origen y consultar sus solicitudes. Los permisos por acción del claim `permiso` siguen pendientes de acuerdo en el contrato SEG; cuando se definan, habrá que sustituir/ampliar estas políticas de rol.
+
+El contrato íntegro de Seguridad está versionado en el submódulo [INTEGRACION_SEGURIDAD.md](external/TAIH_Seguridad/docs/INTEGRACION_SEGURIDAD.md).
 
 Si la base `hsp_imagenologia` ya existía antes del checklist de atención al paciente, ejecuta una vez `db/migrations/003_atencion_paciente_solicitud.sql` desde pgAdmin. En bases nuevas, la tabla ya está incluida en `db/schema.sql`.
 

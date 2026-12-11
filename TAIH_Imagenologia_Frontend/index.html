@@ -27,6 +27,10 @@
             <a class="nav-link" data-nav="mantenimientos" href="#/mantenimientos"><i class="bi bi-tools me-1"></i>Mantenimientos</a>
           </li>
         </ul>
+        <span id="usuarioSesion" class="navbar-text text-white me-2 d-none"></span>
+        <button id="btnLoginLocal" class="btn btn-outline-light btn-sm me-2 d-none" type="button">Entrar (prueba local)</button>
+        <button id="btnLogin" class="btn btn-outline-light btn-sm me-3 d-none" type="button">Iniciar sesión con Seguridad</button>
+        <button id="btnLogout" class="btn btn-outline-light btn-sm me-3 d-none" type="button">Cerrar sesión</button>
         <span id="apiStatus" class="badge rounded-pill text-bg-light">
           <span class="spinner-border spinner-border-sm me-1"></span>Verificando API…
         </span>
@@ -37,7 +41,7 @@
   <main class="container py-4" id="app" aria-live="polite"></main>
 
   <footer class="container pb-4 text-muted small">
-    Entorno de desarrollo. Esta interfaz no aplica autenticación ni permisos por rol.
+    Entorno local de desarrollo. El acceso temporal usa el simulador local de Seguridad.
   </footer>
 
   <!-- Modal genérico para formularios -->
@@ -53,6 +57,31 @@
           <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cerrar</button>
           <button type="button" class="btn btn-primary btn-submit">Guardar</button>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal fade" id="localLoginModal" tabindex="-1" aria-labelledby="localLoginTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <form id="localLoginForm">
+          <div class="modal-header">
+            <h5 class="modal-title" id="localLoginTitle">Acceso temporal de desarrollo</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+          </div>
+          <div class="modal-body">
+            <div class="alert alert-warning">Solo funciona con el simulador local. No uses credenciales reales aquí.</div>
+            <div id="localLoginError" class="alert alert-danger d-none" role="alert"></div>
+            <label class="form-label" for="localLoginUser">Usuario</label>
+            <input class="form-control mb-3" id="localLoginUser" autocomplete="username" required value="medico">
+            <label class="form-label" for="localLoginPassword">Contraseña</label>
+            <input class="form-control" id="localLoginPassword" type="password" autocomplete="current-password" required value="123">
+          </div>
+          <div class="modal-footer">
+            <button class="btn btn-outline-secondary" type="button" data-bs-dismiss="modal">Cancelar</button>
+            <button class="btn btn-primary" type="submit">Iniciar sesión de prueba</button>
+          </div>
+        </form>
       </div>
     </div>
   </div>

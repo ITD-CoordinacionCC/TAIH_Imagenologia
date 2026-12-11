@@ -2,13 +2,16 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Hosting;
 using TAIH_Imagenologia.Application.Integracion.Expediente;
 
 namespace TAIH_Imagenologia.Infraestructura.Integracion;
 
 public sealed class ExpedienteDocumentosClient(
     HttpClient httpClient,
-    IConfiguration configuration) : IExpedienteDocumentosClient
+    IConfiguration configuration,
+    IHostEnvironment environment,
+    SeguridadServiceTokenProvider serviceTokenProvider) : IExpedienteDocumentosClient
 {
     private const string RutaDocumentos = "/api/documentos-adjuntos";
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
@@ -18,14 +21,32 @@ public sealed class ExpedienteDocumentosClient(
         CancellationToken cancellationToken)
     {
         var baseUrl = configuration["Expediente:BaseUrl"]?.Trim().TrimEnd('/');
-        var token = configuration["Expediente:BearerToken"]?.Trim();
         if (!Uri.TryCreate(baseUrl, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps)
             throw new EnvioExpedienteException(
                 "Expediente no está configurado: define Expediente:BaseUrl con una URL HTTPS.",
                 servicioNoDisponible: true);
+        string? token = null;
+        if (serviceTokenProvider.EstaConfigurado)
+        {
+            try
+            {
+                token = await serviceTokenProvider.ObtenerTokenAsync(cancellationToken);
+            }
+            catch (Exception exception) when (exception is HttpRequestException or InvalidOperationException)
+            {
+                throw new EnvioExpedienteException(
+                    "No fue posible obtener un token de servicio de Seguridad.", servicioNoDisponible: true);
+            }
+        }
+        else if (environment.IsDevelopment())
+        {
+            // Compatibilidad temporal con las pruebas locales anteriores; nunca se permite fuera de Development.
+            token = configuration["Expediente:BearerToken"]?.Trim();
+        }
+
         if (string.IsNullOrWhiteSpace(token))
             throw new EnvioExpedienteException(
-                "Expediente no está configurado: falta el token local Expediente:BearerToken.",
+                "Expediente no está configurado: falta el registro Client Credentials de Imagenología en Seguridad.",
                 servicioNoDisponible: true);
 
         using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(uri, RutaDocumentos));

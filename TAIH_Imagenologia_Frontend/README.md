@@ -22,7 +22,7 @@ Interfaz estática (HTML, Bootstrap 5 y JavaScript) para atender las solicitudes
 
 3. Abre [http://localhost:5500](http://localhost:5500). No abras `index.html` con doble clic: el navegador necesita un servidor para llamar a la API.
 
-La dirección de la API se configura en `js/config.js`. Si cambias el origen del frontend, agrega el origen exacto a `Cors:AllowedOrigins` en la configuración de la API.
+En localhost, `js/config.js` usa la API `http://localhost:5027` y muestra la entrada al simulador local. Fuera de localhost usa el mismo origen del frontend; el despliegue debe publicar frontend y API detrás del mismo proxy HTTPS para que funcione el SSO BFF.
 
 ## Flujos disponibles
 
@@ -44,9 +44,9 @@ Todos los endpoints usan la misma base `/api`. Los detalles del cuerpo JSON est�
 ## Alcance y configuración
 
 - El frontend refleja datos persistidos en la API; `localStorage` solo conserva preferencias de interfaz como el último radiólogo/equipo seleccionado.
-- El sistema no incluye autenticación ni autorización por roles. No expongas la API fuera del entorno local hasta configurar el proveedor de identidad y las cuentas de servicio del proyecto.
+- Para validar JWT en pruebas con Postman o el frontend se puede usar el simulador local documentado en el README raíz. El acceso real usa SSO OIDC registrado para `IMG`. El frontend recibe una cookie HttpOnly de sesión; no recibe ni guarda el JWT. La API verifica los roles `IMG_*`; servicios externos deben presentar un token `SERVICIO` de SEG.
 - Para bases existentes, ejecuta `db/migrations/003_atencion_paciente_solicitud.sql` en pgAdmin antes de usar el registro de atención al paciente. Las bases nuevas obtienen la tabla desde `db/schema.sql`.
 - La API no se conecta al PACS ni muestra las imágenes; solo guarda sus identificadores DICOM/PACS. Se necesita desplegar e integrar un PACS con visor para visualizar radiografías.
 - El botón de crear solicitudes de prueba se muestra solo en localhost cuando `MODO_DESARROLLO` está activo; en el despliegue debe estar desactivado. Los módulos clínicos crean solicitudes desde sus backends llamando a la API.
-- Para producción configura `Cors:AllowedOrigins` con el origen HTTPS exacto del frontend y cambia `API_BASE_URL` en `js/config.js` a la URL desplegada de la API. No coloques secretos en el JavaScript del navegador.
+- Para producción, registra las URI OIDC exactas y configura `Frontend:Url`, `Api:PublicUrl`, `Seguridad:Proteccion:OrigenesPermitidos` y el proxy de HTTPS como se indica en el README raíz. No coloques secretos en el JavaScript del navegador.
 - Las fechas se envían con zona `-06:00` y se presentan en `America/Mexico_City`.

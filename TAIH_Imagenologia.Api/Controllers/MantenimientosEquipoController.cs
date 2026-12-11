@@ -1,12 +1,15 @@
 using MediatR;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using TAIH_Imagenologia.Api.Contracts;
+using TAIH_Imagenologia.Api.Security;
 using TAIH_Imagenologia.Application.Equipos;
 using TAIH_Imagenologia.Application.Solicitudes;
 
 namespace TAIH_Imagenologia.Api.Controllers;
 
 [ApiController]
+[Authorize(Policy = ImgAuthorizationPolicies.Personal)]
 [Route("api/equipos/{equipoId:long}/mantenimientos")]
 public sealed class MantenimientosEquipoController(ISender sender) : ControllerBase
 {

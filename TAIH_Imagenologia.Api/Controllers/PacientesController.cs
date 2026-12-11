@@ -1,10 +1,13 @@
 using MediatR;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using TAIH_Imagenologia.Application.Pacientes;
+using TAIH_Imagenologia.Api.Security;
 
 namespace TAIH_Imagenologia.Api.Controllers;
 
 [ApiController]
+[Authorize(Policy = ImgAuthorizationPolicies.Personal)]
 [Route("api/pacientes")]
 public sealed class PacientesController(ISender sender) : ControllerBase
 {

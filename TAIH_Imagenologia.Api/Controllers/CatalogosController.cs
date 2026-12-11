@@ -1,5 +1,7 @@
 using MediatR;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using TAIH_Imagenologia.Api.Security;
 using TAIH_Imagenologia.Application.Solicitudes;
 
 namespace TAIH_Imagenologia.Api.Controllers;
@@ -9,6 +11,7 @@ namespace TAIH_Imagenologia.Api.Controllers;
 public sealed class CatalogosController(ISender sender) : ControllerBase
 {
     [HttpGet("catalogo/estudios")]
+    [Authorize(Policy = ImgAuthorizationPolicies.LecturaModulo)]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> ListarEstudios(
@@ -44,6 +47,7 @@ public sealed class CatalogosController(ISender sender) : ControllerBase
     }
 
     [HttpGet("equipos")]
+    [Authorize(Policy = ImgAuthorizationPolicies.LecturaModulo)]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> ListarEquipos(
