@@ -1,0 +1,3 @@
+[submodule "external/TAIH_Seguridad"]
+	path = external/TAIH_Seguridad
+	url = https://github.com/ITD-CoordinacionCC/TAIH_Seguridad.git
