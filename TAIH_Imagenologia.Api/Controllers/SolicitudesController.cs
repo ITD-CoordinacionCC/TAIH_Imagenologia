@@ -1,6 +1,7 @@
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
 using TAIH_Imagenologia.Api.Contracts;
+using TAIH_Imagenologia.Application.Integracion.Expediente;
 using TAIH_Imagenologia.Application.Solicitudes;
 
 namespace TAIH_Imagenologia.Api.Controllers;
@@ -496,6 +497,50 @@ public sealed class SolicitudesController(ISender sender) : ControllerBase
         catch (ProgramacionConflictException exception)
         {
             return Conflict(new { error = exception.Message });
+        }
+    }
+
+    [HttpPost("{folioSolicitud}/envio-expediente")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    [ProducesResponseType(StatusCodes.Status502BadGateway)]
+    [ProducesResponseType(StatusCodes.Status503ServiceUnavailable)]
+    public async Task<IActionResult> EnviarResultadoAExpediente(
+        string folioSolicitud,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var result = await sender.Send(
+                new EnviarResultadoExpedienteCommand(folioSolicitud), cancellationToken);
+            return Ok(new
+            {
+                folioSolicitud,
+                folioDocumento = result.FolioDocumento,
+                estado = result.Estado,
+                reutilizado = result.Reutilizado
+            });
+        }
+        catch (SolicitudInvalidaException exception)
+        {
+            return BadRequest(new { error = exception.Message });
+        }
+        catch (SolicitudNoEncontradaException exception)
+        {
+            return NotFound(new { error = exception.Message });
+        }
+        catch (EnvioExpedienteConflictException exception)
+        {
+            return Conflict(new { error = exception.Message });
+        }
+        catch (EnvioExpedienteException exception)
+        {
+            return StatusCode(exception.ServicioNoDisponible
+                    ? StatusCodes.Status503ServiceUnavailable
+                    : StatusCodes.Status502BadGateway,
+                new { error = exception.Message });
         }
     }
 }

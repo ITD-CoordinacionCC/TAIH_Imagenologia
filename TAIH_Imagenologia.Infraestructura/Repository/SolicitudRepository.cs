@@ -29,6 +29,12 @@ public sealed class SolicitudRepository(ImagenologiaDbContext dbContext) : ISoli
             .Select(estudio => estudio.Codigo)
             .SingleOrDefaultAsync(cancellationToken);
 
+    public Task<string?> ObtenerNombreEstudioAsync(long estudioCatalogoId, CancellationToken cancellationToken) =>
+        dbContext.CatalogoEstudios.AsNoTracking()
+            .Where(estudio => estudio.Id == estudioCatalogoId)
+            .Select(estudio => estudio.Nombre)
+            .SingleOrDefaultAsync(cancellationToken);
+
     public Task<int?> ObtenerDuracionEstudioAsync(long estudioCatalogoId, CancellationToken cancellationToken) =>
         dbContext.CatalogoEstudios.AsNoTracking()
             .Where(estudio => estudio.Id == estudioCatalogoId)

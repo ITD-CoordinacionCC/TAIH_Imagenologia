@@ -11,10 +11,10 @@ Actualizada: 10 de diciembre de 2026.
 | Módulo | Código | Uso de la API |
 |---|---|---|
 | Urgencias | `URG` | Solicita estudios y consulta estado, realización e informe. |
-| Piso Hospitalario | `PISO` | Solicita estudios y consulta estado y resultado. |
+| Piso Hospitalario | `HOS` | Solicita estudios y consulta estado y resultado. Se acepta `PISO` como alias legado al recibir solicitudes. |
 | Quirófano | `QX` | Solicita fluoroscopía o radiografía portátil y consulta su estado. |
 | Consulta Externa | `CE` | Solicita estudios complementarios y consulta resultado. |
-| Expediente Clínico | — | Puede consumir el informe y las referencias PACS si ambos equipos mantienen ese acuerdo. |
+| Expediente Clínico | `IMG` | Imagenología envía el informe y las referencias PACS al endpoint de documentos adjuntos. |
 
 Cada módulo conserva su propia base de datos. Los módulos no leen ni escriben directamente en PostgreSQL de Imagenología: se comunican por HTTP y JSON mediante esta API.
 
@@ -33,7 +33,7 @@ Cada módulo conserva su propia base de datos. Los módulos no leen ni escriben 
 
 | Dato | Valores aceptados |
 |---|---|
-| `moduloOrigen` | `URG`, `PISO`, `QX`, `CE` |
+| `moduloOrigen` | `URG`, `HOS`, `QX`, `CE` (`PISO` se acepta como alias legado) |
 | `prioridad` | `NORMAL`, `URGENTE` o `CRITICA`. Urgencias indicó que usará `NORMAL` o `URGENTE`. |
 | `estado` | `SOLICITADA`, `PROGRAMADA`, `REALIZADA`, `INFORMADA`, `CANCELADA`, `RECHAZADA` |
 
@@ -184,7 +184,7 @@ Responde `404` si el folio no existe. `realizacion` e `informe` son `null` hasta
 
 `GET /api/solicitudes?estado=SOLICITADA&moduloOrigen=URG&pagina=1&tamano=25`
 
-Todos los filtros son opcionales. `estado` acepta los estados oficiales; `moduloOrigen` acepta `URG`, `PISO`, `QX` o `CE`; `tamano` va de 1 a 100. La respuesta contiene `data` con solicitudes y `meta` con página, tamaño, total y total de páginas.
+Todos los filtros son opcionales. `estado` acepta los estados oficiales; `moduloOrigen` acepta `URG`, `HOS`, `QX` o `CE` (también se acepta el alias legado `PISO`); `tamano` va de 1 a 100. La respuesta contiene `data` con solicitudes y `meta` con página, tamaño, total y total de páginas.
 
 También se puede filtrar por prioridad: `?prioridad=URGENTE`. Si no se filtra, solicitudes `SOLICITADA`/`PROGRAMADA` aparecen antes que las cerradas y se ordenan por prioridad `CRITICA`, `URGENTE`, `NORMAL`; la actualización más reciente desempata.
 
@@ -300,6 +300,53 @@ Solo se permite si la solicitud está `REALIZADA`. La API registra un informe fi
 }
 ```
 
+### Enviar el resultado firmado a Expediente Clínico
+
+Cuando la solicitud esté `INFORMADA`, el personal puede enviarla desde el detalle de la solicitud en la interfaz, con **Enviar resultado a Expediente**. La interfaz llama al backend de Imagenología; el token nunca se guarda en el navegador.
+
+El backend envía `POST /api/documentos-adjuntos` a Expediente con el token de servicio `IMG`:
+
+```json
+{
+  "data": {
+    "type": "documentoAdjunto",
+    "attributes": {
+      "moduloOrigen": "IMG",
+      "folioReferencia": "IMG-2026-000455",
+      "pacienteUuid": "7154c24d-dd56-41fd-bc27-06bfce64f5a2",
+      "tipoDocumento": "RESULTADO_IMAGENOLOGIA",
+      "autorPersonalUuid": "c3d4e5f6-a7b8-4c9d-8e1f-2a3b4c5d6e7f",
+      "fechaDocumento": "2026-12-11",
+      "titulo": "Ultrasonido abdominal",
+      "folioOrden": "IMG-2026-000455",
+      "referenciaImagenes": {
+        "dicomStudyInstanceUid": "1.2.840.113619.2.55.3.604688123.781.1700000000.1",
+        "pacsStudyId": "pacs-study-98765"
+      },
+      "contenido": {
+        "estado": "INFORMADA",
+        "informe": {
+          "hallazgos": "No se observan alteraciones.",
+          "impresion": "Estudio sin alteraciones agudas."
+        }
+      },
+      "archivo": null
+    }
+  }
+}
+```
+
+`folioReferencia` y `folioOrden` usan el mismo folio `IMG-...`; por lo tanto, Expediente puede tratar un reintento como idempotente. El resultado incluye informe y referencias PACS, no los archivos de imagen.
+
+Configura la base URL y el token temporal en User Secrets del proyecto API (no los guardes en el repositorio):
+
+```powershell
+dotnet user-secrets set "Expediente:BaseUrl" "https://ultimately-disturbed-lot-survey.trycloudflare.com" --project TAIH_Imagenologia.Api
+dotnet user-secrets set "Expediente:BearerToken" "<token privado de IMG>" --project TAIH_Imagenologia.Api
+```
+
+El token de pruebas vence a los 60 minutos. Expediente proporciona la URL de pruebas; si su URL de Cloudflare cambia, actualiza el secreto `Expediente:BaseUrl`.
+
 ## Cancelar solicitud
 
 `PATCH /api/solicitudes/{folioSolicitud}/cancelacion`
@@ -375,7 +422,7 @@ El estado admite `completado` o `cancelado`. Solo se actualizan mantenimientos `
 
 | JSON o dato externo | Campo / tabla de Imagenología |
 |---|---|
-| `moduloOrigen` | `solicitudes.modulo_origen` (`URG` → `urgencias`; `PISO` → `piso_hospitalario`; `QX` → `quirofano`; `CE` → `consulta_externa`). |
+| `moduloOrigen` | `solicitudes.modulo_origen` (`URG` → `urgencias`; `HOS`/`PISO` → `piso_hospitalario`; `QX` → `quirofano`; `CE` → `consulta_externa`). |
 | `claveOrigen` | `solicitudes.solicitud_externa_id`; llave junto con `modulo_origen` para evitar duplicados. |
 | `folioReferencia` | `solicitudes.folio_referencia`. |
 | `pacienteUuid` / `medicoSolicitanteUuid` | `solicitudes.paciente_id_externo` / `medico_solicitante_id`; son referencias, no datos personales duplicados. |
@@ -401,9 +448,8 @@ El request para registrar el informe permanece con `radiologoUuid`, `hallazgos` 
 
 ## Pendiente de coordinación
 
-- URL base desplegada para consumo desde otros equipos.
-- Autenticación: cuenta de servicio por módulo, token y permisos.
-- Confirmar si Expediente Clínico consumirá el GET de solicitud para consultar informe y referencias PACS.
+- URL desplegada de Imagenología para que otros módulos la consuman.
+- Credenciales permanentes del módulo `IMG`; para las pruebas actuales se utiliza el token temporal entregado por Expediente.
 
 **Fuentes técnicas:** `TAIH_Imagenologia.Api/README.md`, controladores de Solicitudes, Catálogos y Mantenimientos, y `db/schema.sql`.
 

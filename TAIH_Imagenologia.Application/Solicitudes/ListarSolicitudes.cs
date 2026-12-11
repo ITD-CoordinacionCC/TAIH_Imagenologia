@@ -44,6 +44,7 @@ public sealed class ListarSolicitudesHandler(ISolicitudRepository solicitudes)
         new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
         {
             ["URG"] = "urgencias",
+            ["HOS"] = "piso_hospitalario",
             ["PISO"] = "piso_hospitalario",
             ["QX"] = "quirofano",
             ["CE"] = "consulta_externa"
@@ -69,7 +70,7 @@ public sealed class ListarSolicitudesHandler(ISolicitudRepository solicitudes)
         {
             var codigo = request.ModuloOrigen.Trim().ToUpperInvariant();
             if (!Modulos.TryGetValue(codigo, out moduloInterno))
-                throw new SolicitudInvalidaException("moduloOrigen debe ser URG, PISO, QX o CE.");
+                throw new SolicitudInvalidaException("moduloOrigen debe ser URG, HOS, QX o CE.");
         }
 
         var offset = checked((request.Pagina - 1) * request.Tamano);

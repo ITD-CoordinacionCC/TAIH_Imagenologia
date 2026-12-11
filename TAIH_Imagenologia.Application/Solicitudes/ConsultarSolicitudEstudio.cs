@@ -92,7 +92,7 @@ public sealed class ConsultarSolicitudEstudioHandler(
     internal static string ModuloApi(string modulo) => modulo.ToLowerInvariant() switch
     {
         "urgencias" => "URG",
-        "piso_hospitalario" => "PISO",
+        "piso_hospitalario" => "HOS",
         "quirofano" => "QX",
         "consulta_externa" => "CE",
         _ => modulo.ToUpperInvariant()

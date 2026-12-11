@@ -77,6 +77,8 @@
       request("POST", `/api/solicitudes/${enc(folio)}/realizacion`, doc("realizacionEstudio", attrs)),
     firmarInforme: (folio, attrs) =>
       request("POST", `/api/solicitudes/${enc(folio)}/informe`, doc("informeRadiologico", attrs)),
+    enviarResultadoExpediente: (folio) =>
+      request("POST", `/api/solicitudes/${enc(folio)}/envio-expediente`),
     cancelar: (folio, motivoCancelacion) =>
       request("PATCH", `/api/solicitudes/${enc(folio)}/cancelacion`,
         doc("cancelacionSolicitud", { motivoCancelacion })),

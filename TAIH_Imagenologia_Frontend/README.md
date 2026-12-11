@@ -35,6 +35,7 @@ La dirección de la API se configura en `js/config.js`. Si cambias el origen del
 | Preparación y atención del paciente | Registrar identidad, preparación, orientación y asistencia: `PUT /api/solicitudes/{folioSolicitud}/atencion-paciente` |
 | Realización | Guardar referencias `accessionNumber`, `dicomStudyInstanceUid` y `pacsStudyId`, sin enviar los archivos de imagen |
 | Informe | Firmar y consultar usando los nombres de la guía: `radiologoUuid`, `hallazgos`, `impresion`, `fechaInterpretacion`. También se conservan alias compatibles con Urgencias. |
+| Expediente Clínico | Desde una solicitud `INFORMADA`, enviar manualmente el informe y referencias PACS mediante el backend; el navegador nunca recibe el token de Expediente. |
 | Cancelación | Cancelar solicitudes `SOLICITADA` o `PROGRAMADA`; una agenda programada se libera |
 | Mantenimiento | Consultar equipos incluso fuera de servicio con `GET /api/equipos?modalidad=RX&incluirNoOperativos=true`; consultar, crear, completar o cancelar mantenimientos |
 

@@ -86,7 +86,7 @@ En una base que ya existe, ejecuta en pgAdmin `db/migrations/001_solicitudes_int
 }
 ```
 
-Los módulos aceptados son `URG`, `PISO`, `QX` y `CE`; prioridades: `NORMAL`, `URGENTE`, `CRITICA`. El catálogo inicial está en `catalogo_estudios`. Repetir el par `moduloOrigen` + `claveOrigen` devuelve la solicitud existente sin duplicarla.
+Los módulos aceptados son `URG`, `HOS`, `QX` y `CE`; `PISO` se admite como alias legado. Prioridades: `NORMAL`, `URGENTE`, `CRITICA`. El catálogo inicial está en `catalogo_estudios`. Repetir el par `moduloOrigen` + `claveOrigen` devuelve la solicitud existente sin duplicarla.
 
 ### Consultar y priorizar la cola
 
@@ -158,6 +158,15 @@ Los tres identificadores son obligatorios; `observaciones` es opcional. Solo se 
 Solo se acepta una solicitud `REALIZADA`. El endpoint guarda el informe como firmado, actualiza la solicitud a `INFORMADA` y registra `firmado_en` en UTC dentro de una transacción. Cada estudio admite un solo informe firmado; un segundo intento responde `409`. Responde `404` si no existe el folio, `409` si el estudio no está realizado o ya tiene informe, y `400` si los campos faltan o no son válidos.
 
 El `GET /api/solicitudes/{folioSolicitud}` incluye la programación guardada, el checklist `atencionPaciente`, las referencias DICOM/PACS y el informe. El informe se expone como `texto`, `conclusion`, `fechaInforme` y `personalUuid`; `atencionPaciente` e `informe` son `null` si todavía no se registran.
+
+Cuando el estado sea `INFORMADA`, el backend puede enviar manualmente el resultado a Expediente Clínico mediante `POST /api/solicitudes/{folioSolicitud}/envio-expediente`. Configura sus secretos localmente; el token de 60 minutos lo proporciona Expediente y no debe guardarse en el repositorio:
+
+```powershell
+dotnet user-secrets set "Expediente:BaseUrl" "https://ultimately-disturbed-lot-survey.trycloudflare.com" --project TAIH_Imagenologia.Api
+dotnet user-secrets set "Expediente:BearerToken" "<token privado de IMG>" --project TAIH_Imagenologia.Api
+```
+
+La API de Imagenología reenvía el informe firmado y los identificadores PACS al `POST /api/documentos-adjuntos` de Expediente. Consulta [la guía de integración](../docs/Guia_Integracion_Imagenologia_Modulos.md) para el JSON completo y el manejo de errores.
 
 ### Registrar preparación y atención del paciente
 

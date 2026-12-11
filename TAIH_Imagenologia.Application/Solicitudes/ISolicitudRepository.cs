@@ -8,6 +8,7 @@ public interface ISolicitudRepository
     Task<Solicitud?> ObtenerPorFolioAsync(string folioSolicitud, CancellationToken cancellationToken);
     Task<EstudioCatalogo?> ObtenerEstudioActivoAsync(string codigo, CancellationToken cancellationToken);
     Task<string?> ObtenerCodigoEstudioAsync(long estudioCatalogoId, CancellationToken cancellationToken);
+    Task<string?> ObtenerNombreEstudioAsync(long estudioCatalogoId, CancellationToken cancellationToken);
     Task<int?> ObtenerDuracionEstudioAsync(long estudioCatalogoId, CancellationToken cancellationToken);
     Task<bool> ExisteModalidadActivaAsync(string codigo, CancellationToken cancellationToken);
     Task<IReadOnlyList<EstudioProgramacionItem>> ListarEstudiosActivosAsync(

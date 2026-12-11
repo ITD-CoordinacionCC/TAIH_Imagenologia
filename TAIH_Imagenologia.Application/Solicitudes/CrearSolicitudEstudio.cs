@@ -26,6 +26,7 @@ public sealed class CrearSolicitudEstudioHandler(ISolicitudRepository solicitude
         new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
         {
             ["URG"] = "urgencias",
+            ["HOS"] = "piso_hospitalario",
             ["PISO"] = "piso_hospitalario",
             ["QX"] = "quirofano",
             ["CE"] = "consulta_externa"
@@ -37,7 +38,7 @@ public sealed class CrearSolicitudEstudioHandler(ISolicitudRepository solicitude
     {
         var modulo = Requerido(request.ModuloOrigen, "moduloOrigen").ToUpperInvariant();
         if (!Modulos.TryGetValue(modulo, out var moduloInterno))
-            throw new SolicitudInvalidaException("moduloOrigen debe ser URG, PISO, QX o CE.");
+            throw new SolicitudInvalidaException("moduloOrigen debe ser URG, HOS, QX o CE.");
 
         var clave = GuidValido(request.ClaveOrigen, "claveOrigen");
         var paciente = GuidValido(request.PacienteUuid, "pacienteUuid");

@@ -99,7 +99,7 @@
     return `<span class="badge ${config[0]}">${esc(config[1])}</span>`;
   };
 
-  const MODULOS = { URG: "Urgencias", PISO: "Piso Hospitalario", QX: "Quirófano", CE: "Consulta Externa" };
+  const MODULOS = { URG: "Urgencias", HOS: "Piso Hospitalario", PISO: "Piso Hospitalario", QX: "Quirófano", CE: "Consulta Externa" };
 
   // ------------------------------------------------- preferencias del navegador
   // Solo se guardan preferencias de uso; las solicitudes y sus estados vienen de la API.
@@ -244,7 +244,7 @@
           </div>
           <div class="col-lg-3 col-md-6"><label class="form-label" for="filtroModulo">Módulo de origen</label>
             <select id="filtroModulo" class="form-select">
-              <option value="">Todos</option><option value="URG">Urgencias</option><option value="PISO">Piso Hospitalario</option>
+              <option value="">Todos</option><option value="URG">Urgencias</option><option value="HOS">Piso Hospitalario</option>
               <option value="QX">Quirófano</option><option value="CE">Consulta Externa</option>
             </select>
           </div>
@@ -405,6 +405,7 @@
     if (sol.estado === "PROGRAMADA") acciones.push(`<button class="btn btn-warning" data-accion="realizar"><i class="bi bi-camera me-1"></i>Registrar realización</button>`);
     if (sol.estado === "PROGRAMADA") acciones.push(`<button class="btn btn-outline-primary" data-accion="atencion"><i class="bi bi-person-check me-1"></i>Atención al paciente</button>`);
     if (sol.estado === "REALIZADA") acciones.push(`<button class="btn btn-success" data-accion="informe"><i class="bi bi-pen me-1"></i>Firmar informe</button>`);
+    if (sol.estado === "INFORMADA") acciones.push(`<button class="btn btn-outline-primary" data-accion="enviarExpediente"><i class="bi bi-send me-1"></i>Enviar resultado a Expediente</button>`);
     if (sol.estado === "SOLICITADA") acciones.push(`<button class="btn btn-outline-warning" data-accion="rechazar"><i class="bi bi-slash-circle me-1"></i>Rechazar</button>`);
     if (sol.estado === "SOLICITADA" || sol.estado === "PROGRAMADA") acciones.push(`<button class="btn btn-outline-danger" data-accion="cancelar"><i class="bi bi-x-circle me-1"></i>Cancelar solicitud</button>`);
 
@@ -515,10 +516,22 @@
       realizar: abrirRealizacion,
       atencion: abrirAtencionPaciente,
       informe: abrirInforme,
+      enviarExpediente: enviarResultadoExpediente,
       cancelar: abrirCancelar,
       rechazar: abrirRechazar
     };
     app.querySelectorAll("[data-accion]").forEach((b) => { b.onclick = () => handlers[b.dataset.accion](sol); });
+  }
+
+  async function enviarResultadoExpediente(sol) {
+    try {
+      const result = await API.enviarResultadoExpediente(sol.folioSolicitud);
+      const nota = result.reutilizado ? " (registro ya existente; no se duplicó)" : "";
+      toast(`Resultado enviado a Expediente: ${result.folioDocumento}${nota}.`);
+      vistaDetalle(sol.folioSolicitud);
+    } catch (error) {
+      toast(error.message || "No se pudo enviar el resultado a Expediente.", "danger");
+    }
   }
 
   // ------------------------------------------------------------ acciones

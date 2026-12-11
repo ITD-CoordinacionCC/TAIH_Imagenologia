@@ -3,6 +3,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using TAIH_Imagenologia.Application.Health;
 using TAIH_Imagenologia.Infraestructura.Context;
+using TAIH_Imagenologia.Infraestructura.Integracion;
 using TAIH_Imagenologia.Infraestructura.Repository;
 
 namespace TAIH_Imagenologia.Infraestructura;
@@ -31,6 +32,9 @@ public static class DependencyInjection
         services.AddScoped<TAIH_Imagenologia.Application.Equipos.IMantenimientoEquipoRepository,
             MantenimientoEquipoRepository>();
         services.AddScoped<IDatabaseHealthRepository, DatabaseHealthRepository>();
+        var expedienteHttpClient = new HttpClient { Timeout = TimeSpan.FromSeconds(12) };
+        services.AddSingleton<TAIH_Imagenologia.Application.Integracion.Expediente.IExpedienteDocumentosClient>(
+            _ => new ExpedienteDocumentosClient(expedienteHttpClient, configuration));
 
         return services;
     }
