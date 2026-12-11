@@ -1,0 +1,97 @@
+body {
+  background-color: #f4f6f9;
+}
+
+.card {
+  border: 0;
+  box-shadow: 0 1px 3px rgba(16, 24, 40, 0.08);
+}
+
+.card-header {
+  background-color: #fff;
+  font-weight: 600;
+}
+
+.stat-card .display-6 {
+  font-weight: 600;
+}
+
+.table td,
+.table th {
+  vertical-align: middle;
+}
+
+.mono {
+  font-family: SFMono-Regular, Consolas, "Liberation Mono", monospace;
+  font-size: 0.85rem;
+  word-break: break-all;
+}
+
+/* Línea de avance del estudio */
+.stepper {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.stepper .step {
+  flex: 1;
+  text-align: center;
+  position: relative;
+}
+
+.stepper .step .dot {
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #dee2e6;
+  color: #6c757d;
+  font-size: 1.05rem;
+}
+
+.stepper .step.done .dot {
+  background: var(--bs-success);
+  color: #fff;
+}
+
+.stepper .step.current .dot {
+  background: var(--bs-primary);
+  color: #fff;
+  box-shadow: 0 0 0 4px rgba(13, 110, 253, 0.2);
+}
+
+.stepper .step .label {
+  display: block;
+  margin-top: 0.35rem;
+  font-size: 0.8rem;
+  color: #6c757d;
+}
+
+.stepper .step.done .label,
+.stepper .step.current .label {
+  color: #212529;
+  font-weight: 600;
+}
+
+.dl-compact dt {
+  font-weight: 500;
+  color: #6c757d;
+}
+
+.dl-compact dd {
+  margin-bottom: 0.6rem;
+}
+
+.empty-state {
+  color: #6c757d;
+  text-align: center;
+  padding: 2rem 1rem;
+}
+
+.empty-state i {
+  font-size: 2rem;
+  display: block;
+  margin-bottom: 0.5rem;
+}
