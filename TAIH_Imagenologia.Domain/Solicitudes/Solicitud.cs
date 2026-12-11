@@ -16,6 +16,7 @@ public sealed class Solicitud
     public string Prioridad { get; private set; } = string.Empty;
     public string Estado { get; private set; } = string.Empty;
     public string? Indicaciones { get; private set; }
+    public string? MotivoDevolucion { get; private set; }
     public string? MotivoCancelacion { get; private set; }
     public DateTime CreadaEn { get; private set; }
     public DateTime ActualizadaEn { get; private set; }
@@ -71,6 +72,16 @@ public sealed class Solicitud
 
         Estado = "INFORMADA";
         ActualizadaEn = fechaFirmaUtc;
+    }
+
+    public void Rechazar(string motivo)
+    {
+        if (!string.Equals(Estado, "SOLICITADA", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("Solo se pueden rechazar solicitudes SOLICITADA.");
+
+        Estado = "RECHAZADA";
+        MotivoDevolucion = motivo;
+        ActualizadaEn = DateTime.UtcNow;
     }
 
     public void Cancelar(string motivo)

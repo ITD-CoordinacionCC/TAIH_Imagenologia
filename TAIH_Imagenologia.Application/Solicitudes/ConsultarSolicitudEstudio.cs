@@ -9,11 +9,20 @@ public sealed record ConsultarSolicitudEstudioQuery(string FolioSolicitud)
 public sealed record SolicitudConsultada(
     Guid SolicitudId,
     string FolioSolicitud,
+    string ModuloOrigen,
+    string ClaveOrigen,
+    string? FolioReferencia,
+    string PacienteUuid,
+    string MedicoSolicitanteUuid,
     string Estudio,
+    string Prioridad,
     string Estado,
     string FechaActualizacion,
+    string? Indicaciones,
     RealizacionConsultada? Realizacion,
     InformeConsultado? Informe,
+    ProgramacionConsultada? Programacion,
+    string? MotivoDevolucion,
     string? MotivoCancelacion);
 
 public sealed record RealizacionConsultada(
@@ -30,6 +39,15 @@ public sealed record InformeConsultado(
     string FechaInterpretacion,
     bool Firmado);
 
+public sealed record ProgramacionConsultada(
+    long AgendaId,
+    long EquipoId,
+    string Equipo,
+    string? Sala,
+    string Estado,
+    string Inicio,
+    string Fin);
+
 public sealed class ConsultarSolicitudEstudioHandler(ISolicitudRepository solicitudes)
     : IRequestHandler<ConsultarSolicitudEstudioQuery, SolicitudConsultada?>
 {
@@ -44,19 +62,46 @@ public sealed class ConsultarSolicitudEstudioHandler(ISolicitudRepository solici
             solicitud.EstudioCatalogoId, cancellationToken) ?? string.Empty;
         var realizacion = await solicitudes.ObtenerRealizacionAsync(solicitud.Id, cancellationToken);
         var informe = await solicitudes.ObtenerInformeAsync(solicitud.Id, cancellationToken);
-        var zonaMexico = TimeZoneInfo.FindSystemTimeZoneById(
-            OperatingSystem.IsWindows() ? "Central Standard Time (Mexico)" : "America/Mexico_City");
-        var fechaUtc = DateTime.SpecifyKind(solicitud.ActualizadaEn, DateTimeKind.Utc);
-        var fechaLocal = TimeZoneInfo.ConvertTimeFromUtc(fechaUtc, zonaMexico);
+        var programacion = await solicitudes.ObtenerProgramacionAsync(solicitud.Id, cancellationToken);
 
         return new SolicitudConsultada(
             solicitud.SolicitudUuid,
             solicitud.FolioSolicitud,
+            ModuloApi(solicitud.ModuloOrigen),
+            solicitud.SolicitudExternaId,
+            solicitud.FolioReferencia,
+            solicitud.PacienteIdExterno,
+            solicitud.MedicoSolicitanteId,
             codigoEstudio,
+            solicitud.Prioridad.ToUpperInvariant(),
             CrearSolicitudEstudioHandler.EstadoApi(solicitud.Estado),
-            fechaLocal.ToString("yyyy-MM-dd'T'HH:mm:ss", CultureInfo.InvariantCulture),
+            FechaImagenologia.FormatearLocal(solicitud.ActualizadaEn),
+            solicitud.Indicaciones,
             realizacion,
             informe,
+            programacion,
+            solicitud.MotivoDevolucion,
             solicitud.MotivoCancelacion);
+    }
+
+    internal static string ModuloApi(string modulo) => modulo.ToLowerInvariant() switch
+    {
+        "urgencias" => "URG",
+        "piso_hospitalario" => "PISO",
+        "quirofano" => "QX",
+        "consulta_externa" => "CE",
+        _ => modulo.ToUpperInvariant()
+    };
+}
+
+public static class FechaImagenologia
+{
+    public static string FormatearLocal(DateTime fechaUtc)
+    {
+        var zonaMexico = TimeZoneInfo.FindSystemTimeZoneById(
+            OperatingSystem.IsWindows() ? "Central Standard Time (Mexico)" : "America/Mexico_City");
+        var utc = DateTime.SpecifyKind(fechaUtc, DateTimeKind.Utc);
+        return TimeZoneInfo.ConvertTimeFromUtc(utc, zonaMexico)
+            .ToString("yyyy-MM-dd'T'HH:mm:ss", CultureInfo.InvariantCulture);
     }
 }

@@ -18,7 +18,8 @@ public sealed record EquipoProgramacionItem(
     string Nombre,
     string Modalidad,
     string NombreModalidad,
-    string? Sala);
+    string? Sala,
+    string Estado);
 
 public sealed record ListarEstudiosActivosQuery(string? Modalidad)
     : IRequest<IReadOnlyList<EstudioProgramacionItem>>;
@@ -42,7 +43,7 @@ public sealed class ListarEstudiosActivosHandler(ISolicitudRepository solicitude
         string.IsNullOrWhiteSpace(modalidad) ? null : modalidad.Trim().ToUpperInvariant();
 }
 
-public sealed record ListarEquiposPorModalidadQuery(string? Modalidad)
+public sealed record ListarEquiposPorModalidadQuery(string? Modalidad, bool IncluirNoOperativos = false)
     : IRequest<IReadOnlyList<EquipoProgramacionItem>>;
 
 public sealed class ListarEquiposPorModalidadHandler(ISolicitudRepository solicitudes)
@@ -58,6 +59,6 @@ public sealed class ListarEquiposPorModalidadHandler(ISolicitudRepository solici
         if (!await solicitudes.ExisteModalidadActivaAsync(modalidad, cancellationToken))
             throw new SolicitudInvalidaException($"La modalidad '{modalidad}' no existe o está inactiva.");
 
-        return await solicitudes.ListarEquiposOperativosAsync(modalidad, cancellationToken);
+        return await solicitudes.ListarEquiposAsync(modalidad, request.IncluirNoOperativos, cancellationToken);
     }
 }

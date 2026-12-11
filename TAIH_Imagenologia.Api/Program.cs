@@ -11,13 +11,16 @@ builder.Services.AddInfrastructure(builder.Configuration);
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 builder.Services.AddOpenApi();
 
-// CORS solo para desarrollo: permite que el frontend (TAIH_Imagenologia_Frontend) llame a la API.
+// Origins configurables por ambiente. En producción se definen con Cors__AllowedOrigins__0, etc.
+var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
 builder.Services.AddCors(options =>
 {
-    options.AddPolicy("FrontendDev", policy => policy
-        .WithOrigins("http://localhost:5500", "http://127.0.0.1:5500")
-        .AllowAnyHeader()
-        .AllowAnyMethod());
+    options.AddPolicy("Frontend", policy =>
+    {
+        if (allowedOrigins.Length > 0)
+            policy.WithOrigins(allowedOrigins);
+        policy.AllowAnyHeader().AllowAnyMethod();
+    });
 });
 
 var app = builder.Build();
@@ -28,10 +31,7 @@ if (app.Environment.IsDevelopment())
     app.MapOpenApi();
 }
 
-if (app.Environment.IsDevelopment())
-{
-    app.UseCors("FrontendDev");
-}
+app.UseCors("Frontend");
 
 app.UseHttpsRedirection();
 

@@ -13,11 +13,20 @@ public interface ISolicitudRepository
     Task<IReadOnlyList<EstudioProgramacionItem>> ListarEstudiosActivosAsync(
         string? modalidadCodigo,
         CancellationToken cancellationToken);
-    Task<IReadOnlyList<EquipoProgramacionItem>> ListarEquiposOperativosAsync(
+    Task<IReadOnlyList<EquipoProgramacionItem>> ListarEquiposAsync(
         string modalidadCodigo,
+        bool incluirNoOperativos,
         CancellationToken cancellationToken);
     Task<RealizacionConsultada?> ObtenerRealizacionAsync(long solicitudId, CancellationToken cancellationToken);
     Task<InformeConsultado?> ObtenerInformeAsync(long solicitudId, CancellationToken cancellationToken);
+    Task<ProgramacionConsultada?> ObtenerProgramacionAsync(long solicitudId, CancellationToken cancellationToken);
+    Task<long> ContarSolicitudesAsync(string? estado, string? moduloOrigen, CancellationToken cancellationToken);
+    Task<IReadOnlyList<SolicitudListadoDatos>> ListarSolicitudesAsync(
+        string? estado,
+        string? moduloOrigen,
+        int offset,
+        int limite,
+        CancellationToken cancellationToken);
     Task<ResultadoRegistrarRealizacion> RegistrarRealizacionAsync(
         string folioSolicitud,
         string accessionNumber,
@@ -34,6 +43,11 @@ public interface ISolicitudRepository
     Task<ResultadoCancelarSolicitud> CancelarSolicitudAsync(
         string folioSolicitud,
         string motivoCancelacion,
+        CancellationToken cancellationToken);
+    Task<ResultadoCambiarEstadoSolicitud> CambiarEstadoSolicitudAsync(
+        string folioSolicitud,
+        string estadoDestino,
+        string? motivoRechazo,
         CancellationToken cancellationToken);
     Task<bool> InsertarAsync(Solicitud solicitud, CancellationToken cancellationToken);
     Task<ResultadoReservarEquipo> ReservarEquipoAsync(
@@ -89,3 +103,35 @@ public sealed record ResultadoCancelarSolicitud(
     string? FolioSolicitud = null,
     string? MotivoCancelacion = null,
     DateTime? ActualizadaEnUtc = null);
+
+public enum EstadoCambioSolicitud
+{
+    Cambiada,
+    YaEstabaEnEseEstado,
+    SolicitudNoEncontrada,
+    TransicionNoPermitida
+}
+
+public sealed record ResultadoCambiarEstadoSolicitud(
+    EstadoCambioSolicitud Estado,
+    Guid? SolicitudId = null,
+    string? FolioSolicitud = null,
+    string? EstadoActual = null,
+    string? MotivoRechazo = null,
+    DateTime? ActualizadaEnUtc = null);
+
+public sealed record SolicitudListadoDatos(
+    Guid SolicitudId,
+    string FolioSolicitud,
+    string ModuloOrigen,
+    string ClaveOrigen,
+    string? FolioReferencia,
+    string PacienteUuid,
+    string MedicoSolicitanteUuid,
+    string CodigoEstudio,
+    string Prioridad,
+    string Estado,
+    string? Indicaciones,
+    string? MotivoDevolucion,
+    string? MotivoCancelacion,
+    DateTime ActualizadaEn);

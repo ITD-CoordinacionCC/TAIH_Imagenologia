@@ -48,11 +48,13 @@ public sealed class CatalogosController(ISender sender) : ControllerBase
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> ListarEquipos(
         [FromQuery] string? modalidad,
+        [FromQuery] bool incluirNoOperativos,
         CancellationToken cancellationToken)
     {
         try
         {
-            var equipos = await sender.Send(new ListarEquiposPorModalidadQuery(modalidad), cancellationToken);
+            var equipos = await sender.Send(
+                new ListarEquiposPorModalidadQuery(modalidad, incluirNoOperativos), cancellationToken);
             return Ok(new
             {
                 data = equipos.Select(equipo => new
@@ -65,7 +67,8 @@ public sealed class CatalogosController(ISender sender) : ControllerBase
                         nombre = equipo.Nombre,
                         modalidad = equipo.Modalidad,
                         nombreModalidad = equipo.NombreModalidad,
-                        sala = equipo.Sala
+                        sala = equipo.Sala,
+                        estado = equipo.Estado
                     }
                 })
             });

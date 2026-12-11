@@ -55,8 +55,17 @@
     ApiError,
     health: () => request("GET", "/api/health/database"),
 
+    listarSolicitudes: ({ estado, moduloOrigen, pagina = 1, tamano = 25 } = {}) => {
+      const params = new URLSearchParams({ pagina: String(pagina), tamano: String(tamano) });
+      if (estado) params.set("estado", estado);
+      if (moduloOrigen) params.set("moduloOrigen", moduloOrigen);
+      return request("GET", `/api/solicitudes?${params.toString()}`);
+    },
     crearSolicitud: (attrs) => request("POST", "/api/solicitudes", doc("solicitudEstudio", attrs)),
     obtenerSolicitud: (folio) => request("GET", `/api/solicitudes/${enc(folio)}`),
+    cambiarEstadoSolicitud: (folio, estado, motivoRechazo = null) =>
+      request("PATCH", `/api/solicitudes/${enc(folio)}/estado`,
+        doc("cambioEstadoSolicitud", { estado, motivoRechazo })),
     programar: (folio, equipoId, fechaHoraInicio) =>
       request("POST", `/api/solicitudes/${enc(folio)}/programacion`,
         doc("programacionSolicitud", { equipoId, fechaHoraInicio })),
@@ -71,7 +80,11 @@
     catalogoEstudios: (modalidad) =>
       request("GET", "/api/catalogo/estudios" + (modalidad ? `?modalidad=${enc(modalidad)}` : "")),
     // La API exige el parámetro modalidad (RX, US, CT, MR).
-    equipos: (modalidad) => request("GET", `/api/equipos?modalidad=${enc(modalidad)}`),
+    equipos: (modalidad, incluirNoOperativos = false) => {
+      const params = new URLSearchParams({ modalidad });
+      if (incluirNoOperativos) params.set("incluirNoOperativos", "true");
+      return request("GET", `/api/equipos?${params.toString()}`);
+    },
 
     mantenimientos: (equipoId) => request("GET", `/api/equipos/${enc(equipoId)}/mantenimientos`),
     crearMantenimiento: (equipoId, attrs) =>

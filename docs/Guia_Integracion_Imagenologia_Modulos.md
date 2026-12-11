@@ -35,9 +35,9 @@ Cada módulo conserva su propia base de datos. Los módulos no leen ni escriben 
 |---|---|
 | `moduloOrigen` | `URG`, `PISO`, `QX`, `CE` |
 | `prioridad` | `NORMAL`, `URGENTE` o `CRITICA`. Urgencias indicó que usará `NORMAL` o `URGENTE`. |
-| `estado` | `SOLICITADA`, `PROGRAMADA`, `EN_SALA`, `REALIZADA`, `INFORMADA`, `CANCELADA`, `RECHAZADA` |
+| `estado` | `SOLICITADA`, `PROGRAMADA`, `REALIZADA`, `INFORMADA`, `CANCELADA`, `RECHAZADA` |
 
-En el flujo local están implementadas las transiciones `SOLICITADA → PROGRAMADA → REALIZADA → INFORMADA` y la cancelación desde `SOLICITADA` o `PROGRAMADA`. `EN_SALA` y `RECHAZADA` forman parte del catálogo de estados, pero todavía no tienen una ruta dedicada para cambiar a esos estados.
+El flujo implementa `SOLICITADA → PROGRAMADA → REALIZADA → INFORMADA`, rechazo desde `SOLICITADA` y cancelación desde `SOLICITADA` o `PROGRAMADA`.
 
 ### Catálogo de modalidades y estudios
 
@@ -78,11 +78,11 @@ Opcionalmente filtra por modalidad, por ejemplo `GET /api/catalogo/estudios?moda
 }
 ```
 
-### Equipos operativos por modalidad
+### Equipos por modalidad
 
 `GET /api/equipos?modalidad=RX`
 
-También acepta `US`, `CT` o `MR`. El `id` de cada elemento se envía como `equipoId` al programar. La respuesta lista equipos con estado operativo; al reservar, la API también revisa mantenimiento y traslapes de agenda.
+También acepta `US`, `CT` o `MR`. El `id` de cada elemento se envía como `equipoId` al programar. Por defecto solo lista equipos operativos. Para consultar también equipos en mantenimiento u otros estados, agrega `incluirNoOperativos=true`. Al reservar, la API revisa mantenimiento y traslapes de agenda.
 
 ```json
 {
@@ -95,7 +95,8 @@ También acepta `US`, `CT` o `MR`. El `id` de cada elemento se envía como `equi
         "nombre": "Rayos X portátil",
         "modalidad": "RX",
         "nombreModalidad": "Radiografia",
-        "sala": "Imagenología"
+        "sala": "Imagenología",
+        "estado": "operativo"
       }
     }
   ]
@@ -168,10 +169,10 @@ Responde `404` si el folio no existe. `realizacion` e `informe` son `null` hasta
       },
       "informe": {
         "informeId": 1,
-        "radiologoUuid": "b3f1a814-5d63-4ee1-8af2-6e19b6c2f809",
-        "hallazgos": "No se observan lesiones óseas agudas.",
-        "impresion": "Estudio sin alteraciones agudas.",
-        "fechaInterpretacion": "2026-12-10T21:20:00+00:00",
+        "texto": "No se observan lesiones óseas agudas.",
+        "conclusion": "Estudio sin alteraciones agudas.",
+        "fechaInforme": "2026-12-10T21:20:00+00:00",
+        "personalUuid": "b3f1a814-5d63-4ee1-8af2-6e19b6c2f809",
         "firmado": true
       }
     }
@@ -179,9 +180,15 @@ Responde `404` si el folio no existe. `realizacion` e `informe` son `null` hasta
 }
 ```
 
+### Listar solicitudes
+
+`GET /api/solicitudes?estado=SOLICITADA&moduloOrigen=URG&pagina=1&tamano=25`
+
+Todos los filtros son opcionales. `estado` acepta los estados oficiales; `moduloOrigen` acepta `URG`, `PISO`, `QX` o `CE`; `tamano` va de 1 a 100. La respuesta contiene `data` con solicitudes y `meta` con página, tamaño, total y total de páginas.
+
 ### Fechas
 
-Envía fechas de programación y mantenimiento en ISO 8601 con zona horaria, por ejemplo `2026-12-11T08:00:00-06:00`. Las respuestas de agenda, realización e interpretación usan UTC. `fechaActualizacion` actualmente se devuelve como hora local del centro sin sufijo de zona.
+Envía fechas de programación y mantenimiento en ISO 8601 con zona horaria, por ejemplo `2026-12-11T08:00:00-06:00`. Las respuestas de agenda, realización e informe usan ISO 8601. `fechaActualizacion` se devuelve como hora local del centro sin sufijo de zona.
 
 ## Programar y realizar un estudio
 
@@ -204,6 +211,26 @@ La duración se toma del catálogo. La API valida que el equipo exista, esté op
 ```
 
 Responde `200 OK` con `agendaId`, equipo, sala, inicio, fin y estado `PROGRAMADA`. Un horario ocupado, mantenimiento o estado no permitido responde `409 Conflict`.
+
+### Rechazar solicitud
+
+`PATCH /api/solicitudes/{folioSolicitud}/estado`
+
+Para rechazar una solicitud pendiente, envía `RECHAZADA` y un motivo; solo aplica desde `SOLICITADA`.
+
+```json
+{
+  "data": {
+    "type": "cambioEstadoSolicitud",
+    "attributes": {
+      "estado": "RECHAZADA",
+      "motivoRechazo": "El estudio solicitado no corresponde al catálogo disponible."
+    }
+  }
+}
+```
+
+Responde `200 OK` con el estado actualizado. Transiciones no válidas responden `409 Conflict`; un folio inexistente responde `404`.
 
 ### Registrar realización y referencias PACS
 
@@ -332,22 +359,21 @@ El estado admite `completado` o `cancelado`. Solo se actualizan mantenimientos `
 
 ## Propuesta de informe de Urgencias
 
-Urgencias propuso `informe.texto`, `conclusion`, `fechaInforme` y `personalUuid`. El GET implementado actualmente usa estos nombres:
+Urgencias propuso `informe.texto`, `conclusion`, `fechaInforme` y `personalUuid`. El GET de detalle y la respuesta de creación del informe exponen esos nombres:
 
 | Propuesta de Urgencias | Campo actual en Imagenología |
 |---|---|
-| `texto` | `hallazgos` |
-| `conclusion` | `impresion` |
-| `fechaInforme` | `fechaInterpretacion` (la genera Imagenología al firmar). |
-| `personalUuid` | `radiologoUuid` (UUID del radiólogo que firma). |
+| `texto` | `informes_radiologicos.hallazgos` |
+| `conclusion` | `informes_radiologicos.impresion` |
+| `fechaInforme` | Fecha de firma, generada por Imagenología. |
+| `personalUuid` | `radiologoUuid`, UUID del radiólogo que firma. |
 
-Los nombres propuestos todavía no son alias de la API. Hasta que los equipos acuerden un cambio del contrato, los consumidores deben usar los nombres que devuelve Imagenología.
+El request para registrar el informe permanece con `radiologoUuid`, `hallazgos` e `impresion`; los alias se usan para compartir el resultado.
 
 ## Pendiente de coordinación
 
 - URL base desplegada para consumo desde otros equipos.
 - Autenticación: cuenta de servicio por módulo, token y permisos.
-- Confirmar si el informe conservará los nombres actuales o adoptará los alias propuestos por Urgencias.
 - Confirmar si Expediente Clínico consumirá el GET de solicitud para consultar informe y referencias PACS.
 
 **Fuentes técnicas:** `TAIH_Imagenologia.Api/README.md`, controladores de Solicitudes, Catálogos y Mantenimientos, y `db/schema.sql`.

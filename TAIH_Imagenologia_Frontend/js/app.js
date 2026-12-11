@@ -67,7 +67,6 @@
   const ESTADOS_SOLICITUD = {
     SOLICITADA: { clase: "text-bg-info", texto: "Solicitada", icono: "inbox" },
     PROGRAMADA: { clase: "text-bg-primary", texto: "Programada", icono: "calendar-check" },
-    EN_SALA: { clase: "text-bg-dark", texto: "En sala", icono: "door-open" },
     REALIZADA: { clase: "text-bg-warning", texto: "Realizada", icono: "camera" },
     INFORMADA: { clase: "text-bg-success", texto: "Informada", icono: "file-earmark-check" },
     CANCELADA: { clase: "text-bg-danger", texto: "Cancelada", icono: "x-circle" },
@@ -88,8 +87,8 @@
 
   const MODULOS = { URG: "Urgencias", PISO: "Piso Hospitalario", QX: "Quirófano", CE: "Consulta Externa" };
 
-  // ------------------------------------------------- almacenamiento del navegador
-  // No existe GET /api/solicitudes para listar, así que se guardan los folios usados aquí.
+  // ------------------------------------------------- preferencias del navegador
+  // Solo se guardan preferencias de uso; las solicitudes y sus estados vienen de la API.
   const store = {
     leer(clave, def) {
       try { return JSON.parse(localStorage.getItem(clave)) ?? def; } catch { return def; }
@@ -98,27 +97,6 @@
       try { localStorage.setItem(clave, JSON.stringify(valor)); } catch { /* sin almacenamiento */ }
     }
   };
-
-  function recientes() { return store.leer("img_recientes", []); }
-
-  function guardarReciente(datos) {
-    const lista = recientes().filter((r) => r.folio !== datos.folio);
-    const previo = recientes().find((r) => r.folio === datos.folio) || {};
-    lista.unshift({ ...previo, ...datos, visto: new Date().toISOString() });
-    store.guardar("img_recientes", lista.slice(0, 30));
-  }
-
-  function quitarReciente(folio) {
-    store.guardar("img_recientes", recientes().filter((r) => r.folio !== folio));
-  }
-
-  function guardarProgramacion(folio, prog) {
-    const todas = store.leer("img_programaciones", {});
-    todas[folio] = prog;
-    store.guardar("img_programaciones", todas);
-  }
-
-  const programacionDe = (folio) => store.leer("img_programaciones", {})[folio];
 
   // ------------------------------------------------------------------- modal
   function abrirModal({ titulo, cuerpo, textoBoton, claseBoton = "btn-primary", tamano = "", alGuardar, alAbrir }) {
@@ -191,81 +169,103 @@
   }
 
   // ------------------------------------------------------- vista: solicitudes
-  function vistaSolicitudes() {
-    const lista = recientes();
-    const contar = (estado) => lista.filter((r) => r.estado === estado).length;
-    const tarjetas = [
-      ["SOLICITADA", "Por programar", "inbox", "info"],
-      ["PROGRAMADA", "Programadas", "calendar-check", "primary"],
-      ["REALIZADA", "Por informar", "camera", "warning"],
-      ["INFORMADA", "Informadas", "file-earmark-check", "success"]
-    ].map(([estado, texto, icono, color]) => `
-      <div class="col-6 col-lg-3">
-        <div class="card stat-card h-100"><div class="card-body d-flex align-items-center gap-3">
-          <span class="fs-2 text-${color}"><i class="bi bi-${icono}"></i></span>
-          <div><div class="display-6">${contar(estado)}</div><div class="text-muted small">${texto}</div></div>
-        </div></div>
-      </div>`).join("");
+  let paginaSolicitudes = 1;
+  let filtroEstadoSolicitudes = "";
+  let filtroModuloSolicitudes = "";
 
-    const filas = lista.length ? lista.map((r) => `
-      <tr>
-        <td><a href="#/solicitud/${encodeURIComponent(r.folio)}" class="fw-semibold text-decoration-none">${esc(r.folio)}</a></td>
-        <td>${esc(r.estudio || "—")}</td>
-        <td>${r.estado ? badgeEstado(r.estado) : "—"}</td>
-        <td class="text-muted small">${fmtFecha(r.visto)}</td>
-        <td class="text-end">
-          <a class="btn btn-sm btn-outline-primary" href="#/solicitud/${encodeURIComponent(r.folio)}"><i class="bi bi-eye"></i> Ver</a>
-          <button class="btn btn-sm btn-outline-secondary" data-quitar="${esc(r.folio)}" title="Quitar de la lista"><i class="bi bi-x-lg"></i></button>
-        </td>
-      </tr>`).join("") : `
-      <tr><td colspan="5"><div class="empty-state"><i class="bi bi-inbox"></i>
-        Aún no hay solicitudes en esta lista. Busca un folio o crea una solicitud de prueba.</div></td></tr>`;
+  async function vistaSolicitudes(pagina = paginaSolicitudes) {
+    paginaSolicitudes = pagina;
+    app.innerHTML = `<div class="text-center py-5 text-muted">${spinner} Cargando solicitudes…</div>`;
+    let respuesta;
+    try {
+      respuesta = await API.listarSolicitudes({
+        estado: filtroEstadoSolicitudes,
+        moduloOrigen: filtroModuloSolicitudes,
+        pagina,
+        tamano: 25
+      });
+    } catch (e) {
+      app.innerHTML = `
+        <div class="d-flex justify-content-between align-items-start gap-3 mb-4">
+          <div><h1 class="h3 mb-1">Solicitudes de estudio</h1><p class="text-muted">Cola de solicitudes de Imagenología</p></div>
+          <button class="btn btn-primary" id="btnNueva"><i class="bi bi-plus-lg me-1"></i>Nueva solicitud de prueba</button>
+        </div>${alerta("danger", e.message)}
+        <button class="btn btn-outline-primary" id="btnReintentar"><i class="bi bi-arrow-clockwise me-1"></i>Reintentar</button>`;
+      document.getElementById("btnNueva").onclick = abrirNuevaSolicitud;
+      document.getElementById("btnReintentar").onclick = () => vistaSolicitudes(pagina);
+      return;
+    }
+
+    const items = respuesta.data || [];
+    const meta = respuesta.meta || { pagina, tamano: 25, total: items.length, totalPaginas: 1 };
+    const filas = items.length ? items.map((item) => {
+      const s = item.attributes;
+      return `<tr>
+        <td><a href="#/solicitud/${encodeURIComponent(s.folioSolicitud)}" class="fw-semibold text-decoration-none">${esc(s.folioSolicitud)}</a></td>
+        <td>${esc(s.moduloOrigen)}</td>
+        <td>${esc(s.estudio)}</td>
+        <td>${esc(s.prioridad)}</td>
+        <td>${badgeEstado(s.estado)}</td>
+        <td class="text-muted small">${fmtFecha(s.fechaActualizacion)}</td>
+        <td class="text-end"><a class="btn btn-sm btn-outline-primary" href="#/solicitud/${encodeURIComponent(s.folioSolicitud)}"><i class="bi bi-eye"></i> Ver</a></td>
+      </tr>`;
+    }).join("") : `<tr><td colspan="7"><div class="empty-state"><i class="bi bi-inbox"></i>No hay solicitudes para estos filtros.</div></td></tr>`;
 
     app.innerHTML = `
       <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
-        <div>
-          <h1 class="h3 mb-1">Solicitudes de estudio</h1>
-          <p class="text-muted mb-0">Recibe, programa, realiza e informa los estudios de imagen.</p>
-        </div>
+        <div><h1 class="h3 mb-1">Solicitudes de estudio</h1><p class="text-muted mb-0">${esc(meta.total)} solicitudes recibidas</p></div>
         <button class="btn btn-primary" id="btnNueva"><i class="bi bi-plus-lg me-1"></i>Nueva solicitud de prueba</button>
       </div>
-
-      <div class="row g-3 mb-4">${tarjetas}</div>
-
       <div class="card mb-4"><div class="card-body">
-        <form id="formBuscar" class="row g-2 align-items-end">
-          <div class="col-md-8">
-            <label for="folioBuscar" class="form-label">Buscar por folio de Imagenología</label>
-            <input id="folioBuscar" class="form-control" placeholder="IMG-2026-000001" required>
+        <div class="row g-3 align-items-end">
+          <div class="col-md-4"><label class="form-label" for="filtroEstado">Estado</label>
+            <select id="filtroEstado" class="form-select">
+              <option value="">Todos</option>
+              <option>SOLICITADA</option><option>PROGRAMADA</option>
+              <option>REALIZADA</option><option>INFORMADA</option><option>CANCELADA</option><option>RECHAZADA</option>
+            </select>
           </div>
-          <div class="col-md-4 d-grid">
-            <button class="btn btn-outline-primary"><i class="bi bi-search me-1"></i>Abrir solicitud</button>
+          <div class="col-md-4"><label class="form-label" for="filtroModulo">Módulo de origen</label>
+            <select id="filtroModulo" class="form-select">
+              <option value="">Todos</option><option value="URG">Urgencias</option><option value="PISO">Piso Hospitalario</option>
+              <option value="QX">Quirófano</option><option value="CE">Consulta Externa</option>
+            </select>
           </div>
-        </form>
-      </div></div>
-
-      <div class="card">
-        <div class="card-header d-flex justify-content-between align-items-center">
-          <span><i class="bi bi-clock-history me-1"></i>Solicitudes recientes</span>
-          <span class="text-muted small fw-normal">Guardadas en este navegador · el estado se actualiza al abrirlas</span>
+          <div class="col-md-4 d-grid"><button class="btn btn-outline-primary" id="btnFiltrar"><i class="bi bi-funnel me-1"></i>Aplicar filtros</button></div>
+          <form id="formBuscar" class="col-12 row g-2 align-items-end">
+            <div class="col-md-8"><label for="folioBuscar" class="form-label">Buscar un folio específico</label>
+              <input id="folioBuscar" class="form-control" placeholder="IMG-2026-000001" required></div>
+            <div class="col-md-4 d-grid"><button class="btn btn-outline-secondary"><i class="bi bi-search me-1"></i>Abrir folio</button></div>
+          </form>
         </div>
-        <div class="table-responsive">
-          <table class="table table-hover mb-0">
-            <thead class="table-light"><tr><th>Folio</th><th>Estudio</th><th>Estado</th><th>Consultada</th><th></th></tr></thead>
-            <tbody>${filas}</tbody>
-          </table>
+      </div></div>
+      <div class="card">
+        <div class="table-responsive"><table class="table table-hover mb-0">
+          <thead class="table-light"><tr><th>Folio</th><th>Origen</th><th>Estudio</th><th>Prioridad</th><th>Estado</th><th>Actualizada</th><th></th></tr></thead>
+          <tbody>${filas}</tbody>
+        </table></div>
+        <div class="card-footer d-flex justify-content-between align-items-center">
+          <span class="small text-muted">Página ${esc(meta.pagina)} de ${esc(meta.totalPaginas)}</span>
+          <div class="btn-group"><button class="btn btn-sm btn-outline-secondary" id="btnAnterior" ${pagina <= 1 ? "disabled" : ""}>Anterior</button>
+            <button class="btn btn-sm btn-outline-secondary" id="btnSiguiente" ${pagina >= meta.totalPaginas ? "disabled" : ""}>Siguiente</button></div>
         </div>
       </div>`;
 
+    document.getElementById("filtroEstado").value = filtroEstadoSolicitudes;
+    document.getElementById("filtroModulo").value = filtroModuloSolicitudes;
+    document.getElementById("btnNueva").onclick = abrirNuevaSolicitud;
+    document.getElementById("btnFiltrar").onclick = () => {
+      filtroEstadoSolicitudes = document.getElementById("filtroEstado").value;
+      filtroModuloSolicitudes = document.getElementById("filtroModulo").value;
+      vistaSolicitudes(1);
+    };
+    document.getElementById("btnAnterior").onclick = () => vistaSolicitudes(pagina - 1);
+    document.getElementById("btnSiguiente").onclick = () => vistaSolicitudes(pagina + 1);
     document.getElementById("formBuscar").onsubmit = (ev) => {
       ev.preventDefault();
       const folio = document.getElementById("folioBuscar").value.trim().toUpperCase();
       if (folio) location.hash = `#/solicitud/${encodeURIComponent(folio)}`;
     };
-    document.getElementById("btnNueva").onclick = abrirNuevaSolicitud;
-    app.querySelectorAll("[data-quitar]").forEach((b) => {
-      b.onclick = () => { quitarReciente(b.dataset.quitar); vistaSolicitudes(); };
-    });
   }
 
   async function abrirNuevaSolicitud() {
@@ -345,7 +345,6 @@
           indicaciones: v("fIndicaciones") || null
         });
         const a = r.data.attributes;
-        guardarReciente({ folio: a.folioSolicitud, estado: a.estado, estudio: v("fEstudio") });
         toast(`Solicitud ${a.folioSolicitud} creada.`);
         location.hash = `#/solicitud/${encodeURIComponent(a.folioSolicitud)}`;
       }
@@ -364,14 +363,11 @@
         <a href="#/solicitudes" class="btn btn-link px-0 mb-3"><i class="bi bi-arrow-left"></i> Volver</a>
         ${alerta(e.status === 404 ? "warning" : "danger",
           e.status === 404 ? `No se encontró la solicitud ${folio}.` : e.message)}
-        ${e.status === 404 ? `<button class="btn btn-outline-secondary" id="btnQuitar">Quitar de recientes</button>` : ""}`;
-      const b = document.getElementById("btnQuitar");
-      if (b) b.onclick = () => { quitarReciente(folio); location.hash = "#/solicitudes"; };
+        ${e.status === 404 ? `<a class="btn btn-outline-secondary" href="#/solicitudes">Volver a solicitudes</a>` : ""}`;
       return;
     }
 
-    guardarReciente({ folio: sol.folioSolicitud, estado: sol.estado, estudio: sol.estudio });
-    const prog = programacionDe(sol.folioSolicitud);
+    const prog = sol.programacion;
 
     const pasos = ["SOLICITADA", "PROGRAMADA", "REALIZADA", "INFORMADA"];
     const idx = pasos.indexOf(sol.estado);
@@ -385,17 +381,19 @@
     if (sol.estado === "SOLICITADA") acciones.push(`<button class="btn btn-primary" data-accion="programar"><i class="bi bi-calendar-plus me-1"></i>Programar estudio</button>`);
     if (sol.estado === "PROGRAMADA") acciones.push(`<button class="btn btn-warning" data-accion="realizar"><i class="bi bi-camera me-1"></i>Registrar realización</button>`);
     if (sol.estado === "REALIZADA") acciones.push(`<button class="btn btn-success" data-accion="informe"><i class="bi bi-pen me-1"></i>Firmar informe</button>`);
+    if (sol.estado === "SOLICITADA") acciones.push(`<button class="btn btn-outline-warning" data-accion="rechazar"><i class="bi bi-slash-circle me-1"></i>Rechazar</button>`);
     if (sol.estado === "SOLICITADA" || sol.estado === "PROGRAMADA") acciones.push(`<button class="btn btn-outline-danger" data-accion="cancelar"><i class="bi bi-x-circle me-1"></i>Cancelar solicitud</button>`);
 
     const tarjetaProg = prog ? `
       <dl class="row dl-compact mb-0">
         <dt class="col-sm-4">Equipo</dt><dd class="col-sm-8">${esc(prog.equipo)} <span class="text-muted">(ID ${esc(prog.equipoId)})</span></dd>
         <dt class="col-sm-4">Sala</dt><dd class="col-sm-8">${esc(prog.sala || "—")}</dd>
+        <dt class="col-sm-4">Estado de agenda</dt><dd class="col-sm-8">${esc(prog.estado)}</dd>
         <dt class="col-sm-4">Inicio</dt><dd class="col-sm-8">${fmtFecha(prog.inicio)}</dd>
         <dt class="col-sm-4">Fin</dt><dd class="col-sm-8">${fmtFecha(prog.fin)}</dd>
       </dl>
-      <p class="text-muted small mb-0 mt-2"><i class="bi bi-info-circle"></i> Dato guardado al programar desde este navegador.</p>`
-      : `<p class="text-muted mb-0">${sol.estado === "SOLICITADA" ? "Aún no se ha programado." : "La API no devuelve la agenda en la consulta; se muestra solo si se programó desde este navegador."}</p>`;
+      <p class="text-muted small mb-0 mt-2"><i class="bi bi-info-circle"></i> Programación consultada desde la API.</p>`
+      : `<p class="text-muted mb-0">${sol.estado === "SOLICITADA" ? "Aún no se ha programado." : "No hay información de agenda disponible."}</p>`;
 
     const real = sol.realizacion;
     const tarjetaReal = real ? `
@@ -409,11 +407,11 @@
     const inf = sol.informe;
     const tarjetaInf = inf ? `
       <div class="mb-2">${inf.firmado ? '<span class="badge text-bg-success"><i class="bi bi-patch-check me-1"></i>Firmado</span>' : '<span class="badge text-bg-secondary">Sin firma</span>'}</div>
-      <h6 class="text-muted mb-1">Hallazgos</h6><p style="white-space:pre-wrap">${esc(inf.hallazgos)}</p>
-      <h6 class="text-muted mb-1">Impresión diagnóstica</h6><p style="white-space:pre-wrap">${esc(inf.impresion)}</p>
+      <h6 class="text-muted mb-1">Texto / hallazgos</h6><p style="white-space:pre-wrap">${esc(inf.texto)}</p>
+      <h6 class="text-muted mb-1">Conclusión</h6><p style="white-space:pre-wrap">${esc(inf.conclusion)}</p>
       <dl class="row dl-compact mb-0">
-        <dt class="col-sm-4">Radiólogo (UUID)</dt><dd class="col-sm-8 mono">${esc(inf.radiologoUuid)}</dd>
-        <dt class="col-sm-4">Interpretado</dt><dd class="col-sm-8">${fmtFecha(inf.fechaInterpretacion)}</dd>
+        <dt class="col-sm-4">Personal (UUID)</dt><dd class="col-sm-8 mono">${esc(inf.personalUuid)}</dd>
+        <dt class="col-sm-4">Fecha de informe</dt><dd class="col-sm-8">${fmtFecha(inf.fechaInforme)}</dd>
       </dl>` : `<p class="text-muted mb-0">Sin informe.</p>`;
 
     app.innerHTML = `
@@ -429,6 +427,18 @@
       </div>
 
       ${sol.estado === "CANCELADA" ? alerta("danger", `Solicitud cancelada. Motivo: ${sol.motivoCancelacion || "—"}`) : ""}
+      ${sol.estado === "RECHAZADA" ? alerta("warning", `Solicitud rechazada. Motivo: ${sol.motivoRechazo || "—"}`) : ""}
+
+      <div class="card mb-4"><div class="card-header"><i class="bi bi-person-vcard me-1"></i>Datos recibidos del módulo solicitante</div><div class="card-body">
+        <dl class="row dl-compact mb-0">
+          <dt class="col-sm-3">Módulo</dt><dd class="col-sm-9">${esc(MODULOS[sol.moduloOrigen] || sol.moduloOrigen)}</dd>
+          <dt class="col-sm-3">Folio de referencia</dt><dd class="col-sm-9">${esc(sol.folioReferencia || "—")}</dd>
+          <dt class="col-sm-3">Paciente UUID</dt><dd class="col-sm-9 mono">${esc(sol.pacienteUuid || "—")}</dd>
+          <dt class="col-sm-3">Médico UUID</dt><dd class="col-sm-9 mono">${esc(sol.medicoSolicitanteUuid || "—")}</dd>
+          <dt class="col-sm-3">Prioridad</dt><dd class="col-sm-9">${esc(sol.prioridad || "—")}</dd>
+          <dt class="col-sm-3">Indicaciones</dt><dd class="col-sm-9" style="white-space:pre-wrap">${esc(sol.indicaciones || "—")}</dd>
+        </dl>
+      </div></div>
 
       <div class="card mb-4"><div class="card-body"><div class="stepper">${stepper}</div></div></div>
 
@@ -459,7 +469,13 @@
       </div>`;
 
     document.getElementById("btnRecargar").onclick = () => vistaDetalle(sol.folioSolicitud);
-    const handlers = { programar: abrirProgramar, realizar: abrirRealizacion, informe: abrirInforme, cancelar: abrirCancelar };
+    const handlers = {
+      programar: abrirProgramar,
+      realizar: abrirRealizacion,
+      informe: abrirInforme,
+      cancelar: abrirCancelar,
+      rechazar: abrirRechazar
+    };
     app.querySelectorAll("[data-accion]").forEach((b) => { b.onclick = () => handlers[b.dataset.accion](sol); });
   }
 
@@ -506,9 +522,27 @@
         const equipoId = Number(el.querySelector("#pEquipo").value);
         const inicio = aIsoMexico(el.querySelector("#pInicio").value);
         const r = await API.programar(sol.folioSolicitud, equipoId, inicio);
-        const a = r.data.attributes;
-        guardarProgramacion(sol.folioSolicitud, { equipoId: a.equipoId, equipo: a.equipo, sala: a.sala, inicio: a.inicio, fin: a.fin });
-        toast(`Estudio programado en ${a.equipo}.`);
+        toast(`Estudio programado en ${r.data.attributes.equipo}.`);
+        vistaDetalle(sol.folioSolicitud);
+      }
+    });
+  }
+
+  function abrirRechazar(sol) {
+    abrirModal({
+      titulo: `Rechazar ${sol.folioSolicitud}`,
+      textoBoton: "Rechazar solicitud",
+      claseBoton: "btn-warning",
+      cuerpo: `
+        <form>
+          <label class="form-label" for="rechMotivo">Motivo del rechazo</label>
+          <textarea id="rechMotivo" class="form-control" rows="3" required maxlength="2000"></textarea>
+          <div class="form-text">Solo se puede rechazar una solicitud aún no programada.</div>
+        </form>`,
+      alGuardar: async (el) => {
+        const motivo = el.querySelector("#rechMotivo").value.trim();
+        await API.cambiarEstadoSolicitud(sol.folioSolicitud, "RECHAZADA", motivo);
+        toast("Solicitud rechazada.", "warning");
         vistaDetalle(sol.folioSolicitud);
       }
     });
@@ -645,12 +679,12 @@
         const delCatalogo = [...new Set((cat.data || []).map((e) => e.attributes.modalidad).filter(Boolean))];
         if (delCatalogo.length) modalidades = delCatalogo;
       } catch { /* se usan las modalidades por defecto */ }
-      const respuestas = await Promise.all(modalidades.map((m) => API.equipos(m)));
+      const respuestas = await Promise.all(modalidades.map((m) => API.equipos(m, true)));
       equipos = respuestas.flatMap((r) => r.data || [])
         .sort((a, b) => Number(a.id) - Number(b.id));
       select.innerHTML = equipos.length
-        ? equipos.map((e) => `<option value="${esc(e.id)}">${esc(e.attributes.nombre)} · ${esc(e.attributes.modalidad)} · ${esc(e.attributes.sala || "sin sala")} (ID ${esc(e.id)})</option>`).join("")
-        : "<option value=''>No hay equipos operativos</option>";
+        ? equipos.map((e) => `<option value="${esc(e.id)}">${esc(e.attributes.nombre)} · ${esc(e.attributes.modalidad)} · ${esc(e.attributes.estado)} · ${esc(e.attributes.sala || "sin sala")} (ID ${esc(e.id)})</option>`).join("")
+        : "<option value=''>No hay equipos registrados</option>";
     } catch (e) {
       document.getElementById("mAlert").innerHTML = alerta("danger", e.message);
       select.innerHTML = "<option value=''>Sin equipos</option>";

@@ -35,6 +35,7 @@ public sealed class SolicitudConfiguration : IEntityTypeConfiguration<Solicitud>
         builder.Property(solicitud => solicitud.Estado).HasColumnName("estado").HasMaxLength(24)
             .HasDefaultValue("SOLICITADA");
         builder.Property(solicitud => solicitud.Indicaciones).HasColumnName("indicaciones");
+        builder.Property(solicitud => solicitud.MotivoDevolucion).HasColumnName("motivo_devolucion");
         builder.Property(solicitud => solicitud.MotivoCancelacion).HasColumnName("motivo_cancelacion");
         builder.Property(solicitud => solicitud.CreadaEn).HasColumnName("creada_en")
             .HasDefaultValueSql("NOW()")

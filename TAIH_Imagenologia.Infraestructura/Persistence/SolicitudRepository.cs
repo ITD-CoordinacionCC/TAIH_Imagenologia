@@ -67,23 +67,114 @@ public sealed class SolicitudRepository(ImagenologiaDbContext dbContext) : ISoli
             .ToListAsync(cancellationToken);
     }
 
-    public async Task<IReadOnlyList<EquipoProgramacionItem>> ListarEquiposOperativosAsync(
+    public async Task<IReadOnlyList<EquipoProgramacionItem>> ListarEquiposAsync(
         string modalidadCodigo,
-        CancellationToken cancellationToken) =>
-        await (
+        bool incluirNoOperativos,
+        CancellationToken cancellationToken)
+    {
+        var query =
             from equipo in dbContext.Equipos.AsNoTracking()
             join modalidad in dbContext.Modalidades.AsNoTracking()
                 on equipo.ModalidadId equals modalidad.Id
-            where modalidad.Activa && modalidad.Codigo == modalidadCodigo && equipo.Estado == "operativo"
-            orderby equipo.Nombre
-            select new EquipoProgramacionItem(
-                equipo.Id,
-                equipo.Codigo,
-                equipo.Nombre,
-                modalidad.Codigo,
-                modalidad.Nombre,
-                equipo.Sala))
+            where modalidad.Activa && modalidad.Codigo == modalidadCodigo
+            select new { equipo, modalidad };
+
+        if (!incluirNoOperativos)
+            query = query.Where(item => item.equipo.Estado == "operativo");
+
+        return await query
+            .OrderBy(item => item.equipo.Nombre)
+            .Select(item => new EquipoProgramacionItem(
+                item.equipo.Id,
+                item.equipo.Codigo,
+                item.equipo.Nombre,
+                item.modalidad.Codigo,
+                item.modalidad.Nombre,
+                item.equipo.Sala,
+                item.equipo.Estado))
             .ToListAsync(cancellationToken);
+    }
+
+    public async Task<ProgramacionConsultada?> ObtenerProgramacionAsync(
+        long solicitudId,
+        CancellationToken cancellationToken)
+    {
+        var row = await (
+            from agenda in dbContext.AgendaEquipos.AsNoTracking()
+            join equipo in dbContext.Equipos.AsNoTracking() on agenda.EquipoId equals equipo.Id
+            where agenda.SolicitudId == solicitudId
+            select new
+            {
+                agenda.Id,
+                agenda.EquipoId,
+                equipo.Nombre,
+                equipo.Sala,
+                agenda.Estado,
+                agenda.Inicio,
+                agenda.Fin
+            })
+            .SingleOrDefaultAsync(cancellationToken);
+
+        if (row is null) return null;
+        return new ProgramacionConsultada(
+            row.Id,
+            row.EquipoId,
+            row.Nombre,
+            row.Sala,
+            row.Estado,
+            DateTime.SpecifyKind(row.Inicio, DateTimeKind.Utc).ToString("O"),
+            DateTime.SpecifyKind(row.Fin, DateTimeKind.Utc).ToString("O"));
+    }
+
+    public Task<long> ContarSolicitudesAsync(
+        string? estado,
+        string? moduloOrigen,
+        CancellationToken cancellationToken)
+    {
+        var query = dbContext.Solicitudes.AsNoTracking().AsQueryable();
+        if (estado is not null) query = query.Where(solicitud => solicitud.Estado == estado);
+        if (moduloOrigen is not null) query = query.Where(solicitud => solicitud.ModuloOrigen == moduloOrigen);
+        return query.LongCountAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<SolicitudListadoDatos>> ListarSolicitudesAsync(
+        string? estado,
+        string? moduloOrigen,
+        int offset,
+        int limite,
+        CancellationToken cancellationToken)
+    {
+        var query =
+            from solicitud in dbContext.Solicitudes.AsNoTracking()
+            join estudio in dbContext.CatalogoEstudios.AsNoTracking()
+                on solicitud.EstudioCatalogoId equals estudio.Id
+            select new { solicitud, estudio };
+
+        if (estado is not null) query = query.Where(item => item.solicitud.Estado == estado);
+        if (moduloOrigen is not null) query = query.Where(item => item.solicitud.ModuloOrigen == moduloOrigen);
+
+        return await query
+            .OrderByDescending(item => item.solicitud.ActualizadaEn)
+            .ThenByDescending(item => item.solicitud.Id)
+            .Skip(offset)
+            .Take(limite)
+            .Select(item => new SolicitudListadoDatos(
+                item.solicitud.SolicitudUuid,
+                item.solicitud.FolioSolicitud,
+                item.solicitud.ModuloOrigen,
+                item.solicitud.SolicitudExternaId,
+                item.solicitud.FolioReferencia,
+                item.solicitud.PacienteIdExterno,
+                item.solicitud.MedicoSolicitanteId,
+                item.estudio.Codigo,
+                item.solicitud.Prioridad,
+                item.solicitud.Estado,
+                item.solicitud.Indicaciones,
+                item.solicitud.MotivoDevolucion,
+                item.solicitud.MotivoCancelacion,
+                item.solicitud.ActualizadaEn))
+            .ToListAsync(cancellationToken);
+    }
 
     public async Task<RealizacionConsultada?> ObtenerRealizacionAsync(long solicitudId, CancellationToken cancellationToken)
     {
@@ -278,6 +369,47 @@ public sealed class SolicitudRepository(ImagenologiaDbContext dbContext) : ISoli
             solicitud.SolicitudUuid,
             solicitud.FolioSolicitud,
             solicitud.MotivoCancelacion,
+            solicitud.ActualizadaEn);
+    }
+
+    public async Task<ResultadoCambiarEstadoSolicitud> CambiarEstadoSolicitudAsync(
+        string folioSolicitud,
+        string estadoDestino,
+        string? motivoRechazo,
+        CancellationToken cancellationToken)
+    {
+        await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+        var solicitud = await dbContext.Solicitudes
+            .FromSqlInterpolated($"SELECT * FROM solicitudes WHERE folio_solicitud = {folioSolicitud} FOR UPDATE")
+            .SingleOrDefaultAsync(cancellationToken);
+        if (solicitud is null)
+            return new(EstadoCambioSolicitud.SolicitudNoEncontrada);
+
+        if (string.Equals(solicitud.Estado, estadoDestino, StringComparison.OrdinalIgnoreCase))
+            return new(
+                EstadoCambioSolicitud.YaEstabaEnEseEstado,
+                solicitud.SolicitudUuid,
+                solicitud.FolioSolicitud,
+                solicitud.Estado,
+                solicitud.MotivoDevolucion,
+                solicitud.ActualizadaEn);
+
+        if (estadoDestino == "RECHAZADA")
+        {
+            if (!string.Equals(solicitud.Estado, "SOLICITADA", StringComparison.OrdinalIgnoreCase))
+                return new(EstadoCambioSolicitud.TransicionNoPermitida);
+            solicitud.Rechazar(motivoRechazo!);
+        }
+        else return new(EstadoCambioSolicitud.TransicionNoPermitida);
+
+        await dbContext.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return new(
+            EstadoCambioSolicitud.Cambiada,
+            solicitud.SolicitudUuid,
+            solicitud.FolioSolicitud,
+            solicitud.Estado,
+            solicitud.MotivoDevolucion,
             solicitud.ActualizadaEn);
     }
 

@@ -25,6 +25,10 @@ La cadena se guarda localmente con .NET User Secrets, fuera del repositorio. En 
 
 La API usa Npgsql y ofrece `GET /api/health/database` para comprobar la conexión.
 
+## Interfaz web
+
+Sigue [las instrucciones del frontend](TAIH_Imagenologia_Frontend/README.md) para ejecutar la pantalla local en `http://localhost:5500` y conectarla a esta API.
+
 ## Compilar
 
 ```powershell

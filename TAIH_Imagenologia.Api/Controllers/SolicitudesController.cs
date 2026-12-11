@@ -51,6 +51,55 @@ public sealed class SolicitudesController(ISender sender) : ControllerBase
         }
     }
 
+    [HttpGet]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> Listar(
+        [FromQuery] string? estado,
+        [FromQuery] string? moduloOrigen,
+        [FromQuery] int pagina = 1,
+        [FromQuery] int tamano = 25,
+        CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            var result = await sender.Send(
+                new ListarSolicitudesQuery(estado, moduloOrigen, pagina, tamano), cancellationToken);
+            return Ok(new
+            {
+                data = result.Solicitudes.Select(solicitud =>
+                    new SolicitudEstudioDocument<object>("solicitudEstudio", new
+                    {
+                        solicitudId = solicitud.SolicitudId,
+                        folioSolicitud = solicitud.FolioSolicitud,
+                        moduloOrigen = solicitud.ModuloOrigen,
+                        claveOrigen = solicitud.ClaveOrigen,
+                        folioReferencia = solicitud.FolioReferencia,
+                        pacienteUuid = solicitud.PacienteUuid,
+                        medicoSolicitanteUuid = solicitud.MedicoSolicitanteUuid,
+                        estudio = solicitud.Estudio,
+                        prioridad = solicitud.Prioridad,
+                        estado = solicitud.Estado,
+                        indicaciones = solicitud.Indicaciones,
+                        motivoRechazo = solicitud.MotivoDevolucion,
+                        motivoCancelacion = solicitud.MotivoCancelacion,
+                        fechaActualizacion = solicitud.FechaActualizacion
+                    })),
+                meta = new
+                {
+                    pagina = result.Pagina,
+                    tamano = result.Tamano,
+                    total = result.Total,
+                    totalPaginas = result.TotalPaginas
+                }
+            });
+        }
+        catch (SolicitudInvalidaException exception)
+        {
+            return BadRequest(new { error = exception.Message });
+        }
+    }
+
     [HttpGet("{folioSolicitud}")]
     [ProducesResponseType(typeof(SolicitudEstudioDocument<object>), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -66,10 +115,28 @@ public sealed class SolicitudesController(ISender sender) : ControllerBase
             {
                 solicitudId = result.SolicitudId,
                 folioSolicitud = result.FolioSolicitud,
+                moduloOrigen = result.ModuloOrigen,
+                claveOrigen = result.ClaveOrigen,
+                folioReferencia = result.FolioReferencia,
+                pacienteUuid = result.PacienteUuid,
+                medicoSolicitanteUuid = result.MedicoSolicitanteUuid,
                 estudio = result.Estudio,
+                prioridad = result.Prioridad,
                 estado = result.Estado,
                 fechaActualizacion = result.FechaActualizacion,
+                indicaciones = result.Indicaciones,
+                motivoRechazo = result.MotivoDevolucion,
                 motivoCancelacion = result.MotivoCancelacion,
+                programacion = result.Programacion is null ? null : new
+                {
+                    agendaId = result.Programacion.AgendaId,
+                    equipoId = result.Programacion.EquipoId,
+                    equipo = result.Programacion.Equipo,
+                    sala = result.Programacion.Sala,
+                    estado = result.Programacion.Estado,
+                    inicio = result.Programacion.Inicio,
+                    fin = result.Programacion.Fin
+                },
                 realizacion = result.Realizacion is null ? null : new
                 {
                     accessionNumber = result.Realizacion.AccessionNumber,
@@ -80,14 +147,60 @@ public sealed class SolicitudesController(ISender sender) : ControllerBase
                 informe = result.Informe is null ? null : new
                 {
                     informeId = result.Informe.InformeId,
-                    radiologoUuid = result.Informe.RadiologoUuid,
-                    hallazgos = result.Informe.Hallazgos,
-                    impresion = result.Informe.Impresion,
-                    fechaInterpretacion = result.Informe.FechaInterpretacion,
+                    texto = result.Informe.Hallazgos,
+                    conclusion = result.Informe.Impresion,
+                    fechaInforme = result.Informe.FechaInterpretacion,
+                    personalUuid = result.Informe.RadiologoUuid,
                     firmado = result.Informe.Firmado
                 }
             })
         });
+    }
+
+    [HttpPatch("{folioSolicitud}/estado")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> CambiarEstado(
+        string folioSolicitud,
+        [FromBody] CambiarEstadoSolicitudRequest body,
+        CancellationToken cancellationToken)
+    {
+        var data = body.Data;
+        if (data is null || !string.Equals(data.Type, "cambioEstadoSolicitud", StringComparison.OrdinalIgnoreCase))
+            return BadRequest(new { error = "data.type debe ser 'cambioEstadoSolicitud'." });
+        if (data.Attributes is null)
+            return BadRequest(new { error = "data.attributes es obligatorio." });
+
+        try
+        {
+            var result = await sender.Send(new CambiarEstadoSolicitudCommand(
+                folioSolicitud, data.Attributes.Estado, data.Attributes.MotivoRechazo), cancellationToken);
+            return Ok(new
+            {
+                data = new SolicitudEstudioDocument<object>("solicitudEstudio", new
+                {
+                    solicitudId = result.SolicitudId,
+                    folioSolicitud = result.FolioSolicitud,
+                    estado = result.Estado,
+                    motivoRechazo = result.MotivoRechazo,
+                    fechaActualizacion = result.FechaActualizacion
+                })
+            });
+        }
+        catch (SolicitudInvalidaException exception)
+        {
+            return BadRequest(new { error = exception.Message });
+        }
+        catch (SolicitudNoEncontradaException exception)
+        {
+            return NotFound(new { error = exception.Message });
+        }
+        catch (CambioEstadoSolicitudConflictException exception)
+        {
+            return Conflict(new { error = exception.Message });
+        }
     }
 
     [HttpPatch("{folioSolicitud}/cancelacion")]
@@ -172,10 +285,10 @@ public sealed class SolicitudesController(ISender sender) : ControllerBase
                     folioSolicitud = result.FolioSolicitud,
                     informeId = result.InformeId,
                     estado = result.EstadoSolicitud,
-                    radiologoUuid = result.RadiologoUuid,
-                    hallazgos = result.Hallazgos,
-                    impresion = result.Impresion,
-                    fechaInterpretacion = result.FechaInterpretacion
+                    texto = result.Hallazgos,
+                    conclusion = result.Impresion,
+                    fechaInforme = result.FechaInterpretacion,
+                    personalUuid = result.RadiologoUuid
                 })
             });
         }
