@@ -24,6 +24,11 @@
     });
   }
 
+  function nuevoUidDicomDePrueba(uuid = nuevoUuid()) {
+    const hexadecimal = uuid.replace(/-/g, "");
+    return `2.25.${BigInt("0x" + hexadecimal).toString(10)}`;
+  }
+
   // Fechas: la API responde en UTC (con Z) o sin zona; se muestran en hora de México.
   function fmtFecha(valor) {
     if (!valor) return "—";
@@ -321,18 +326,12 @@
             </select>
           </div>
           <div class="col-md-6">
-            <label class="form-label" for="fPaciente">UUID del paciente</label>
-            <div class="input-group">
-              <input id="fPaciente" class="form-control mono" required>
-              <button class="btn btn-outline-secondary" type="button" data-generar="fPaciente" title="Generar"><i class="bi bi-shuffle"></i></button>
-            </div>
+            <label class="form-label" for="fPaciente">Paciente de prueba</label>
+            <select id="fPaciente" class="form-select" required><option value="">Cargando pacientes…</option></select>
           </div>
           <div class="col-md-6">
-            <label class="form-label" for="fMedico">UUID del médico solicitante</label>
-            <div class="input-group">
-              <input id="fMedico" class="form-control mono" required>
-              <button class="btn btn-outline-secondary" type="button" data-generar="fMedico" title="Generar"><i class="bi bi-shuffle"></i></button>
-            </div>
+            <label class="form-label" for="fMedico">Médico solicitante de prueba</label>
+            <select id="fMedico" class="form-select" required><option value="">Cargando personal…</option></select>
           </div>
           <div class="col-12">
             <label class="form-label" for="fIndicaciones">Indicaciones clínicas</label>
@@ -340,18 +339,27 @@
           </div>
         </form>`,
       alAbrir: async (el) => {
-        el.querySelector("#fPaciente").value = nuevoUuid();
-        el.querySelector("#fMedico").value = nuevoUuid();
-        el.querySelectorAll("[data-generar]").forEach((b) => {
-          b.onclick = () => { el.querySelector("#" + b.dataset.generar).value = nuevoUuid(); };
-        });
         const select = el.querySelector("#fEstudio");
+        const pacienteSelect = el.querySelector("#fPaciente");
+        const medicoSelect = el.querySelector("#fMedico");
         try {
-          const r = await API.catalogoEstudios();
-          select.innerHTML = '<option value="">Selecciona un estudio…</option>' + (r.data || []).map((e) =>
+          const [catalogo, pacientes, personal] = await Promise.all([
+            API.catalogoEstudios(), API.listarPacientes(), API.listarPersonal()
+          ]);
+          select.innerHTML = '<option value="">Selecciona un estudio…</option>' + (catalogo.data || []).map((e) =>
             `<option value="${esc(e.attributes.codigo)}">${esc(e.attributes.nombre)} (${esc(e.attributes.modalidad)})</option>`).join("");
+          pacienteSelect.innerHTML = '<option value="">Selecciona un paciente…</option>' + (pacientes.data || []).map((item) =>
+            `<option value="${esc(item.attributes.pacienteUuid)}">${esc(item.attributes.nombreCompleto)} · ${esc(item.attributes.numeroExpediente)}</option>`).join("");
+          if (!pacientes.data?.length)
+            pacienteSelect.innerHTML = '<option value="">No hay pacientes de prueba registrados</option>';
+          medicoSelect.innerHTML = '<option value="">Selecciona un médico…</option>' + (personal.data || []).map((item) =>
+            `<option value="${esc(item.attributes.personalUuid)}">${esc(item.attributes.nombreCompleto)}</option>`).join("");
+          if (!personal.data?.length)
+            medicoSelect.innerHTML = '<option value="">No hay personal de prueba registrado</option>';
         } catch (e) {
           select.innerHTML = '<option value="">No se pudo cargar el catálogo</option>';
+          pacienteSelect.innerHTML = '<option value="">No se pudieron cargar los pacientes</option>';
+          medicoSelect.innerHTML = '<option value="">No se pudo cargar el personal</option>';
           el.querySelector(".modal-alert").innerHTML = alerta("danger", e.message);
         }
       },
@@ -469,8 +477,9 @@
         <dl class="row dl-compact mb-0">
           <dt class="col-sm-3">Módulo</dt><dd class="col-sm-9">${esc(MODULOS[sol.moduloOrigen] || sol.moduloOrigen)}</dd>
           <dt class="col-sm-3">Folio de referencia</dt><dd class="col-sm-9">${esc(sol.folioReferencia || "—")}</dd>
-          <dt class="col-sm-3">Paciente UUID</dt><dd class="col-sm-9 mono">${esc(sol.pacienteUuid || "—")}</dd>
-          <dt class="col-sm-3">Médico UUID</dt><dd class="col-sm-9 mono">${esc(sol.medicoSolicitanteUuid || "—")}</dd>
+          <dt class="col-sm-3">Paciente</dt><dd class="col-sm-9">${sol.paciente ? esc(sol.paciente.nombreCompleto) : '<span class="text-muted">Paciente no sincronizado en esta base</span>'}</dd>
+          ${sol.paciente ? `<dt class="col-sm-3">Número de expediente</dt><dd class="col-sm-9">${esc(sol.paciente.numeroExpediente)}</dd>` : ""}
+          <dt class="col-sm-3">Médico solicitante</dt><dd class="col-sm-9">${sol.medicoSolicitante ? esc(sol.medicoSolicitante.nombreCompleto) : '<span class="text-muted">Médico no sincronizado en esta base</span>'}</dd>
           <dt class="col-sm-3">Prioridad</dt><dd class="col-sm-9">${esc(sol.prioridad || "—")}</dd>
           <dt class="col-sm-3">Indicaciones</dt><dd class="col-sm-9" style="white-space:pre-wrap">${esc(sol.indicaciones || "—")}</dd>
         </dl>
@@ -646,6 +655,11 @@
       cuerpo: `
         <p class="text-muted small">Captura las referencias que entrega el PACS. Las imágenes no se suben a esta API.</p>
         <form class="row g-3">
+          ${puedeCrearSolicitudDePrueba ? `
+          <div class="col-12">
+            <button class="btn btn-outline-secondary" type="button" id="rGenerarReferencias"><i class="bi bi-shuffle me-1"></i>Generar referencias de ejemplo</button>
+            <div class="form-text">Solo para pruebas locales; en uso real captura los valores entregados por el PACS.</div>
+          </div>` : ""}
           <div class="col-12">
             <label class="form-label" for="rAcc">Accession number</label>
             <input id="rAcc" class="form-control mono" required placeholder="ACC-2026-000031">
@@ -663,6 +677,17 @@
             <textarea id="rObs" class="form-control" rows="2"></textarea>
           </div>
         </form>`,
+      alAbrir: (el) => {
+        const generar = el.querySelector("#rGenerarReferencias");
+        if (!generar) return;
+        generar.onclick = () => {
+          const uuid = nuevoUuid();
+          const sufijo = `${Date.now()}${Math.floor(Math.random() * 1_000_000).toString().padStart(6, "0")}`;
+          el.querySelector("#rAcc").value = `ACC-${new Date().getFullYear()}-${sufijo}`;
+          el.querySelector("#rUid").value = nuevoUidDicomDePrueba(uuid);
+          el.querySelector("#rPacs").value = `pacs-study-${uuid}`;
+        };
+      },
       alGuardar: async (el) => {
         const v = (id) => el.querySelector("#" + id).value.trim();
         await API.registrarRealizacion(sol.folioSolicitud, {

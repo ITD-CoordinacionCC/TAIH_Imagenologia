@@ -54,6 +54,8 @@
   window.ImgApi = {
     ApiError,
     health: () => request("GET", "/api/health/database"),
+    listarPacientes: () => request("GET", "/api/pacientes"),
+    listarPersonal: () => request("GET", "/api/personal"),
 
     listarSolicitudes: ({ estado, moduloOrigen, prioridad, pagina = 1, tamano = 25 } = {}) => {
       const params = new URLSearchParams({ pagina: String(pagina), tamano: String(tamano) });

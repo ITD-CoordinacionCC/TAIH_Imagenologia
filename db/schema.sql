@@ -19,6 +19,20 @@ INSERT INTO modalidades (codigo, nombre) VALUES
     ('MR', 'Resonancia magnetica')
 ON CONFLICT (codigo) DO NOTHING;
 
+-- Proyección mínima local de identidad de pacientes para mostrar su nombre por UUID.
+-- Expediente Clínico conserva la propiedad de los datos maestros.
+CREATE TABLE IF NOT EXISTS pacientes_referencia (
+    paciente_uuid       UUID PRIMARY KEY,
+    numero_expediente   VARCHAR(40) NOT NULL UNIQUE,
+    nombre_completo     VARCHAR(200) NOT NULL
+);
+
+-- Proyección local mínima para mostrar el nombre de personal por UUID.
+CREATE TABLE IF NOT EXISTS personal_referencia (
+    personal_uuid       UUID PRIMARY KEY,
+    nombre_completo     VARCHAR(200) NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS catalogo_estudios (
     estudio_catalogo_id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     codigo              VARCHAR(40) NOT NULL UNIQUE,

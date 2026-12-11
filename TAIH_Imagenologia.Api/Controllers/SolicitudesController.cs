@@ -121,7 +121,16 @@ public sealed class SolicitudesController(ISender sender) : ControllerBase
                 claveOrigen = result.ClaveOrigen,
                 folioReferencia = result.FolioReferencia,
                 pacienteUuid = result.PacienteUuid,
+                paciente = result.Paciente is null ? null : new
+                {
+                    numeroExpediente = result.Paciente.NumeroExpediente,
+                    nombreCompleto = result.Paciente.NombreCompleto
+                },
                 medicoSolicitanteUuid = result.MedicoSolicitanteUuid,
+                medicoSolicitante = result.MedicoSolicitanteNombre is null ? null : new
+                {
+                    nombreCompleto = result.MedicoSolicitanteNombre
+                },
                 estudio = result.Estudio,
                 prioridad = result.Prioridad,
                 estado = result.Estado,

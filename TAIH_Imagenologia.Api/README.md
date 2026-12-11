@@ -88,6 +88,14 @@ En una base que ya existe, ejecuta en pgAdmin `db/migrations/001_solicitudes_int
 
 Los módulos aceptados son `URG`, `HOS`, `QX` y `CE`; `PISO` se admite como alias legado. Prioridades: `NORMAL`, `URGENTE`, `CRITICA`. El catálogo inicial está en `catalogo_estudios`. Repetir el par `moduloOrigen` + `claveOrigen` devuelve la solicitud existente sin duplicarla.
 
+`pacienteUuid` sigue siendo el identificador que mandan los módulos. Para la interfaz, `GET /api/solicitudes/{folioSolicitud}` también incluye `paciente` con `nombreCompleto` y `numeroExpediente` cuando ese UUID está en la proyección local `pacientes_referencia`; si no, `paciente` es `null`. `GET /api/pacientes` lista las referencias locales disponibles para el formulario de pruebas. La tabla contiene una proyección mínima, no sustituye la base maestra de Expediente Clínico.
+
+De manera similar, los módulos siguen enviando `medicoSolicitanteUuid`. El detalle incluye `medicoSolicitante.nombreCompleto` cuando el UUID está en `personal_referencia`; `GET /api/personal` lista las referencias locales para la solicitud de prueba. El directorio maestro de empleados sigue perteneciendo al módulo responsable de personal.
+
+En una base existente, ejecuta en pgAdmin `db/migrations/004_pacientes_referencia.sql` y luego `db/seeds/paciente_expediente_prueba.sql` para cargar el paciente de prueba. En una instalación nueva, `schema.sql` crea la tabla y el mismo seed la llena.
+
+Para el médico ficticio de prueba, ejecuta `db/migrations/005_personal_referencia.sql` y `db/seeds/personal_medico_prueba.sql`, en ese orden.
+
 ### Consultar y priorizar la cola
 
 `GET /api/solicitudes?estado=SOLICITADA&moduloOrigen=URG&prioridad=URGENTE&pagina=1&tamano=25`

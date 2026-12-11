@@ -13,7 +13,9 @@ public sealed record SolicitudConsultada(
     string ClaveOrigen,
     string? FolioReferencia,
     string PacienteUuid,
+    PacienteReferenciaConsultada? Paciente,
     string MedicoSolicitanteUuid,
+    string? MedicoSolicitanteNombre,
     string Estudio,
     string Prioridad,
     string Estado,
@@ -49,6 +51,8 @@ public sealed record ProgramacionConsultada(
     string Inicio,
     string Fin);
 
+public sealed record PacienteReferenciaConsultada(string NumeroExpediente, string NombreCompleto);
+
 public sealed class ConsultarSolicitudEstudioHandler(
     ISolicitudRepository solicitudes,
     IAtencionPacienteRepository atenciones)
@@ -60,6 +64,13 @@ public sealed class ConsultarSolicitudEstudioHandler(
     {
         var solicitud = await solicitudes.ObtenerPorFolioAsync(request.FolioSolicitud, cancellationToken);
         if (solicitud is null) return null;
+
+        var paciente = Guid.TryParse(solicitud.PacienteIdExterno, out var pacienteUuid)
+            ? await solicitudes.ObtenerPacienteReferenciaAsync(pacienteUuid, cancellationToken)
+            : null;
+        var medico = Guid.TryParse(solicitud.MedicoSolicitanteId, out var medicoUuid)
+            ? await solicitudes.ObtenerPersonalReferenciaAsync(medicoUuid, cancellationToken)
+            : null;
 
         var codigoEstudio = await solicitudes.ObtenerCodigoEstudioAsync(
             solicitud.EstudioCatalogoId, cancellationToken) ?? string.Empty;
@@ -75,7 +86,10 @@ public sealed class ConsultarSolicitudEstudioHandler(
             solicitud.SolicitudExternaId,
             solicitud.FolioReferencia,
             solicitud.PacienteIdExterno,
+            paciente is null ? null : new PacienteReferenciaConsultada(
+                paciente.NumeroExpediente, paciente.NombreCompleto),
             solicitud.MedicoSolicitanteId,
+            medico?.NombreCompleto,
             codigoEstudio,
             solicitud.Prioridad.ToUpperInvariant(),
             CrearSolicitudEstudioHandler.EstadoApi(solicitud.Estado),

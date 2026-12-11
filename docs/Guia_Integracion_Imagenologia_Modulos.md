@@ -131,6 +131,10 @@ También acepta `US`, `CT` o `MR`. El `id` de cada elemento se envía como `equi
 
 Una solicitud nueva responde `201 Created`; un reintento con la misma clave responde `200 OK` con el mismo folio.
 
+Los módulos deben seguir enviando `pacienteUuid`, que debe ser el UUID común asignado por Expediente Clínico. Imagenología conserva ese UUID en la solicitud. Para mostrar nombre y número de expediente, la interfaz consulta una proyección local mínima (`pacientes_referencia`); la base maestra de pacientes sigue perteneciendo a Expediente.
+
+`medicoSolicitanteUuid` también se conserva como UUID en el contrato. Para mostrar su nombre en Imagenología se usa la proyección local `personal_referencia`; el directorio maestro de empleados pertenece al módulo dueño del personal.
+
 ```json
 {
   "data": {

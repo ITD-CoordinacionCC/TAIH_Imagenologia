@@ -1,5 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using TAIH_Imagenologia.Domain.Equipos;
+using TAIH_Imagenologia.Domain.Entidades.Pacientes;
+using TAIH_Imagenologia.Domain.Entidades.Personal;
 using TAIH_Imagenologia.Domain.Solicitudes;
 
 namespace TAIH_Imagenologia.Infraestructura.Context;
@@ -8,6 +10,8 @@ public sealed class ImagenologiaDbContext(
     DbContextOptions<ImagenologiaDbContext> options) : DbContext(options)
 {
     public DbSet<Solicitud> Solicitudes => Set<Solicitud>();
+    public DbSet<PacienteReferencia> PacientesReferencia => Set<PacienteReferencia>();
+    public DbSet<PersonalReferencia> PersonalReferencia => Set<PersonalReferencia>();
     public DbSet<AtencionPacienteSolicitud> AtencionesPaciente => Set<AtencionPacienteSolicitud>();
     public DbSet<EstudioCatalogo> CatalogoEstudios => Set<EstudioCatalogo>();
     public DbSet<Equipo> Equipos => Set<Equipo>();

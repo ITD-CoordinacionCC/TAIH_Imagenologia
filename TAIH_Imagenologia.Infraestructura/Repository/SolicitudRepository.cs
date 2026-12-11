@@ -2,6 +2,8 @@ using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using TAIH_Imagenologia.Application.Solicitudes;
 using TAIH_Imagenologia.Domain.Solicitudes;
+using TAIH_Imagenologia.Domain.Entidades.Pacientes;
+using TAIH_Imagenologia.Domain.Entidades.Personal;
 using TAIH_Imagenologia.Infraestructura.Context;
 
 namespace TAIH_Imagenologia.Infraestructura.Repository;
@@ -18,6 +20,28 @@ public sealed class SolicitudRepository(ImagenologiaDbContext dbContext) : ISoli
     public Task<Solicitud?> ObtenerPorFolioAsync(string folioSolicitud, CancellationToken cancellationToken) =>
         dbContext.Solicitudes.AsNoTracking()
             .SingleOrDefaultAsync(solicitud => solicitud.FolioSolicitud == folioSolicitud, cancellationToken);
+
+    public Task<PacienteReferencia?> ObtenerPacienteReferenciaAsync(
+        Guid pacienteUuid, CancellationToken cancellationToken) =>
+        dbContext.PacientesReferencia.AsNoTracking()
+            .SingleOrDefaultAsync(paciente => paciente.PacienteUuid == pacienteUuid, cancellationToken);
+
+    public async Task<IReadOnlyList<PacienteReferencia>> ListarPacientesReferenciaAsync(
+        CancellationToken cancellationToken) =>
+        await dbContext.PacientesReferencia.AsNoTracking()
+            .OrderBy(paciente => paciente.NombreCompleto)
+            .ToListAsync(cancellationToken);
+
+    public Task<PersonalReferencia?> ObtenerPersonalReferenciaAsync(
+        Guid personalUuid, CancellationToken cancellationToken) =>
+        dbContext.PersonalReferencia.AsNoTracking()
+            .SingleOrDefaultAsync(personal => personal.PersonalUuid == personalUuid, cancellationToken);
+
+    public async Task<IReadOnlyList<PersonalReferencia>> ListarPersonalReferenciaAsync(
+        CancellationToken cancellationToken) =>
+        await dbContext.PersonalReferencia.AsNoTracking()
+            .OrderBy(personal => personal.NombreCompleto)
+            .ToListAsync(cancellationToken);
 
     public Task<EstudioCatalogo?> ObtenerEstudioActivoAsync(string codigo, CancellationToken cancellationToken) =>
         dbContext.CatalogoEstudios.AsNoTracking()

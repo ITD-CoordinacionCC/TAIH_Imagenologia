@@ -28,7 +28,7 @@ La dirección de la API se configura en `js/config.js`. Si cambias el origen del
 
 | Flujo | Acciones y endpoints |
 |---|---|
-| Cola de solicitudes | Lista paginada con filtros por estado, origen y prioridad; pendientes y urgentes primero: `GET /api/solicitudes` y `GET /api/solicitudes/{folioSolicitud}` |
+| Cola de solicitudes | Lista paginada con filtros por estado, origen y prioridad; pendientes y urgentes primero: `GET /api/solicitudes` y `GET /api/solicitudes/{folioSolicitud}`. En el detalle muestra el nombre y número de expediente del paciente y el nombre del médico si sus UUID están en las proyecciones locales. |
 | Recepción y triage | Marcar `RECHAZADA` con motivo, o abrir una solicitud y programarla |
 | Programación | Consultar catálogo y equipos operativos; reservar equipo y horario: `GET /api/catalogo/estudios`, `GET /api/equipos?modalidad=RX`, `POST /api/solicitudes/{folioSolicitud}/programacion` |
 | Atención del estudio | Desde `PROGRAMADA`, registrar la realización directamente |

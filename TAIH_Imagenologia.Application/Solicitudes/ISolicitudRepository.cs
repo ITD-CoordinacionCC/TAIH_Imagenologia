@@ -1,4 +1,6 @@
 using TAIH_Imagenologia.Domain.Solicitudes;
+using TAIH_Imagenologia.Domain.Entidades.Pacientes;
+using TAIH_Imagenologia.Domain.Entidades.Personal;
 
 namespace TAIH_Imagenologia.Application.Solicitudes;
 
@@ -6,6 +8,10 @@ public interface ISolicitudRepository
 {
     Task<Solicitud?> ObtenerPorOrigenAsync(string moduloOrigen, string claveOrigen, CancellationToken cancellationToken);
     Task<Solicitud?> ObtenerPorFolioAsync(string folioSolicitud, CancellationToken cancellationToken);
+    Task<PacienteReferencia?> ObtenerPacienteReferenciaAsync(Guid pacienteUuid, CancellationToken cancellationToken);
+    Task<IReadOnlyList<PacienteReferencia>> ListarPacientesReferenciaAsync(CancellationToken cancellationToken);
+    Task<PersonalReferencia?> ObtenerPersonalReferenciaAsync(Guid personalUuid, CancellationToken cancellationToken);
+    Task<IReadOnlyList<PersonalReferencia>> ListarPersonalReferenciaAsync(CancellationToken cancellationToken);
     Task<EstudioCatalogo?> ObtenerEstudioActivoAsync(string codigo, CancellationToken cancellationToken);
     Task<string?> ObtenerCodigoEstudioAsync(long estudioCatalogoId, CancellationToken cancellationToken);
     Task<string?> ObtenerNombreEstudioAsync(long estudioCatalogoId, CancellationToken cancellationToken);

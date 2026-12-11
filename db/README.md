@@ -11,7 +11,11 @@ La base se llama `hsp_imagenologia`. El archivo `schema.sql` crea las tablas y r
 5. Abre `schema.sql` en el Query Tool y pulsa **Execute**.
 6. Actualiza **Schemas > public > Tables** para ver las tablas creadas.
 
-El script crea estas tablas: `modalidades`, `equipos`, `mantenimientos_equipo`, `catalogo_estudios`, `solicitudes`, `agenda_equipo`, `estudios_realizados` e `informes_radiologicos`.
+El script crea estas tablas: `modalidades`, `pacientes_referencia`, `personal_referencia`, `equipos`, `mantenimientos_equipo`, `catalogo_estudios`, `solicitudes`, `agenda_equipo`, `estudios_realizados` e `informes_radiologicos`.
+
+Para cargar el paciente de prueba de Expediente, ejecuta también `seeds/paciente_expediente_prueba.sql`. La tabla guarda solo UUID, número de expediente y nombre para resolver referencias en pantalla; Expediente Clínico continúa siendo el sistema maestro y conserva CURP y demás datos personales.
+
+Para cargar un médico ficticio de prueba, ejecuta `seeds/personal_medico_prueba.sql`. El formulario mostrará su nombre y enviará internamente el UUID seleccionado. En producción, el directorio dueño del personal debe proporcionar la proyección actualizada por UUID.
 
 ## Actualizar una base existente
 
@@ -25,4 +29,6 @@ El registro de realización reutiliza `estudios_realizados` del esquema inicial.
 
 El catálogo inicial incluye los códigos `RADIOGRAFIA`, `RADIOGRAFIA_PORTATIL`, `FLUOROSCOPIA`, `ULTRASONIDO`, `TOMOGRAFIA` y `RESONANCIA`. Sus duraciones iniciales son estimaciones editables en `catalogo_estudios`.
 
-Los identificadores de paciente, médico solicitante y radiólogo son referencias externas; no se duplican cuentas ni datos personales del expediente en esta base. El horario de un equipo tiene una restricción para impedir reservaciones simultáneas. La regla de no agendar equipos fuera de servicio o en mantenimiento también debe validarse al crear la agenda en la aplicación.
+Los UUID de paciente, médico solicitante y radiólogo siguen siendo referencias externas. `pacientes_referencia` es una proyección local mínima de solo lectura usada para mostrar nombre y número de expediente; no sustituye la base maestra ni copia CURP, nacimiento o sexo. El horario de un equipo tiene una restricción para impedir reservaciones simultáneas. La regla de no agendar equipos fuera de servicio o en mantenimiento también debe validarse al crear la agenda en la aplicación.
+
+`personal_referencia` es una proyección local mínima de solo lectura que resuelve `medicoSolicitanteUuid` a nombre. No reemplaza el directorio maestro de personal.
