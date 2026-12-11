@@ -129,21 +129,26 @@ public sealed class SolicitudRepository(ImagenologiaDbContext dbContext) : ISoli
     public Task<long> ContarSolicitudesAsync(
         string? estado,
         string? moduloOrigen,
+        string? prioridad,
         CancellationToken cancellationToken)
     {
         var query = dbContext.Solicitudes.AsNoTracking().AsQueryable();
+        var prioridadInterna = prioridad?.ToLowerInvariant();
         if (estado is not null) query = query.Where(solicitud => solicitud.Estado == estado);
         if (moduloOrigen is not null) query = query.Where(solicitud => solicitud.ModuloOrigen == moduloOrigen);
+        if (prioridadInterna is not null) query = query.Where(solicitud => solicitud.Prioridad == prioridadInterna);
         return query.LongCountAsync(cancellationToken);
     }
 
     public async Task<IReadOnlyList<SolicitudListadoDatos>> ListarSolicitudesAsync(
         string? estado,
         string? moduloOrigen,
+        string? prioridad,
         int offset,
         int limite,
         CancellationToken cancellationToken)
     {
+        var prioridadInterna = prioridad?.ToLowerInvariant();
         var query =
             from solicitud in dbContext.Solicitudes.AsNoTracking()
             join estudio in dbContext.CatalogoEstudios.AsNoTracking()
@@ -152,9 +157,12 @@ public sealed class SolicitudRepository(ImagenologiaDbContext dbContext) : ISoli
 
         if (estado is not null) query = query.Where(item => item.solicitud.Estado == estado);
         if (moduloOrigen is not null) query = query.Where(item => item.solicitud.ModuloOrigen == moduloOrigen);
+        if (prioridadInterna is not null) query = query.Where(item => item.solicitud.Prioridad == prioridadInterna);
 
         return await query
-            .OrderByDescending(item => item.solicitud.ActualizadaEn)
+            .OrderBy(item => item.solicitud.Estado == "SOLICITADA" || item.solicitud.Estado == "PROGRAMADA" ? 0 : 1)
+            .ThenBy(item => item.solicitud.Prioridad == "critica" ? 0 : item.solicitud.Prioridad == "urgente" ? 1 : 2)
+            .ThenByDescending(item => item.solicitud.ActualizadaEn)
             .ThenByDescending(item => item.solicitud.Id)
             .Skip(offset)
             .Take(limite)

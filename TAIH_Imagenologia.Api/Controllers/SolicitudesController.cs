@@ -57,6 +57,7 @@ public sealed class SolicitudesController(ISender sender) : ControllerBase
     public async Task<IActionResult> Listar(
         [FromQuery] string? estado,
         [FromQuery] string? moduloOrigen,
+        [FromQuery] string? prioridad,
         [FromQuery] int pagina = 1,
         [FromQuery] int tamano = 25,
         CancellationToken cancellationToken = default)
@@ -64,7 +65,7 @@ public sealed class SolicitudesController(ISender sender) : ControllerBase
         try
         {
             var result = await sender.Send(
-                new ListarSolicitudesQuery(estado, moduloOrigen, pagina, tamano), cancellationToken);
+                new ListarSolicitudesQuery(estado, moduloOrigen, prioridad, pagina, tamano), cancellationToken);
             return Ok(new
             {
                 data = result.Solicitudes.Select(solicitud =>
@@ -137,6 +138,17 @@ public sealed class SolicitudesController(ISender sender) : ControllerBase
                     inicio = result.Programacion.Inicio,
                     fin = result.Programacion.Fin
                 },
+                atencionPaciente = result.AtencionPaciente is null ? null : new
+                {
+                    identidadVerificada = result.AtencionPaciente.IdentidadVerificada,
+                    preparacionConfirmada = result.AtencionPaciente.PreparacionConfirmada,
+                    explicacionProporcionada = result.AtencionPaciente.ExplicacionProporcionada,
+                    asistenciaRequerida = result.AtencionPaciente.AsistenciaRequerida,
+                    asistenciaProporcionada = result.AtencionPaciente.AsistenciaProporcionada,
+                    observaciones = result.AtencionPaciente.Observaciones,
+                    responsableId = result.AtencionPaciente.ResponsableId,
+                    actualizadaEn = DateTime.SpecifyKind(result.AtencionPaciente.ActualizadaEn, DateTimeKind.Utc)
+                },
                 realizacion = result.Realizacion is null ? null : new
                 {
                     accessionNumber = result.Realizacion.AccessionNumber,
@@ -147,6 +159,11 @@ public sealed class SolicitudesController(ISender sender) : ControllerBase
                 informe = result.Informe is null ? null : new
                 {
                     informeId = result.Informe.InformeId,
+                    radiologoUuid = result.Informe.RadiologoUuid,
+                    hallazgos = result.Informe.Hallazgos,
+                    impresion = result.Informe.Impresion,
+                    fechaInterpretacion = result.Informe.FechaInterpretacion,
+                    // Alias solicitados por Urgencias; se conservan los nombres de la guía para Piso.
                     texto = result.Informe.Hallazgos,
                     conclusion = result.Informe.Impresion,
                     fechaInforme = result.Informe.FechaInterpretacion,
@@ -155,6 +172,64 @@ public sealed class SolicitudesController(ISender sender) : ControllerBase
                 }
             })
         });
+    }
+
+    [HttpPut("{folioSolicitud}/atencion-paciente")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> RegistrarAtencionPaciente(
+        string folioSolicitud,
+        [FromBody] RegistrarAtencionPacienteRequest body,
+        CancellationToken cancellationToken)
+    {
+        var data = body.Data;
+        if (data is null || !string.Equals(data.Type, "atencionPacienteSolicitud", StringComparison.OrdinalIgnoreCase))
+            return BadRequest(new { error = "data.type debe ser 'atencionPacienteSolicitud'." });
+        if (data.Attributes is null)
+            return BadRequest(new { error = "data.attributes es obligatorio." });
+
+        try
+        {
+            var attributes = data.Attributes;
+            var result = await sender.Send(new RegistrarAtencionPacienteCommand(
+                folioSolicitud,
+                attributes.IdentidadVerificada,
+                attributes.PreparacionConfirmada,
+                attributes.ExplicacionProporcionada,
+                attributes.AsistenciaRequerida,
+                attributes.AsistenciaProporcionada,
+                attributes.Observaciones,
+                attributes.ResponsableId), cancellationToken);
+            return Ok(new
+            {
+                data = new SolicitudEstudioDocument<object>("atencionPacienteSolicitud", new
+                {
+                    folioSolicitud = result.FolioSolicitud,
+                    identidadVerificada = result.IdentidadVerificada,
+                    preparacionConfirmada = result.PreparacionConfirmada,
+                    explicacionProporcionada = result.ExplicacionProporcionada,
+                    asistenciaRequerida = result.AsistenciaRequerida,
+                    asistenciaProporcionada = result.AsistenciaProporcionada,
+                    observaciones = result.Observaciones,
+                    responsableId = result.ResponsableId,
+                    actualizadaEn = result.ActualizadaEn
+                })
+            });
+        }
+        catch (SolicitudInvalidaException exception)
+        {
+            return BadRequest(new { error = exception.Message });
+        }
+        catch (SolicitudNoEncontradaException exception)
+        {
+            return NotFound(new { error = exception.Message });
+        }
+        catch (AtencionPacienteConflictException exception)
+        {
+            return Conflict(new { error = exception.Message });
+        }
     }
 
     [HttpPatch("{folioSolicitud}/estado")]
@@ -285,6 +360,11 @@ public sealed class SolicitudesController(ISender sender) : ControllerBase
                     folioSolicitud = result.FolioSolicitud,
                     informeId = result.InformeId,
                     estado = result.EstadoSolicitud,
+                    radiologoUuid = result.RadiologoUuid,
+                    hallazgos = result.Hallazgos,
+                    impresion = result.Impresion,
+                    fechaInterpretacion = result.FechaInterpretacion,
+                    // Alias solicitados por Urgencias; se conservan los nombres de la guía para Piso.
                     texto = result.Hallazgos,
                     conclusion = result.Impresion,
                     fechaInforme = result.FechaInterpretacion,

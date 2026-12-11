@@ -101,6 +101,19 @@ CREATE TABLE IF NOT EXISTS solicitudes (
         REFERENCES catalogo_estudios (estudio_catalogo_id, modalidad_id)
 );
 
+-- Registro operativo de preparación y asistencia del paciente (sin almacenar datos identificables).
+CREATE TABLE IF NOT EXISTS atencion_paciente_solicitud (
+    solicitud_id             BIGINT PRIMARY KEY REFERENCES solicitudes (solicitud_id) ON DELETE CASCADE,
+    identidad_verificada     BOOLEAN NOT NULL DEFAULT FALSE,
+    preparacion_confirmada   BOOLEAN NOT NULL DEFAULT FALSE,
+    explicacion_proporcionada BOOLEAN NOT NULL DEFAULT FALSE,
+    asistencia_requerida    BOOLEAN NOT NULL DEFAULT FALSE,
+    asistencia_proporcionada BOOLEAN NOT NULL DEFAULT FALSE,
+    observaciones            TEXT,
+    responsable_id           VARCHAR(100),
+    actualizada_en           TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
 CREATE TABLE IF NOT EXISTS agenda_equipo (
     agenda_id           BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     solicitud_id        BIGINT NOT NULL UNIQUE,

@@ -20,10 +20,15 @@ public interface ISolicitudRepository
     Task<RealizacionConsultada?> ObtenerRealizacionAsync(long solicitudId, CancellationToken cancellationToken);
     Task<InformeConsultado?> ObtenerInformeAsync(long solicitudId, CancellationToken cancellationToken);
     Task<ProgramacionConsultada?> ObtenerProgramacionAsync(long solicitudId, CancellationToken cancellationToken);
-    Task<long> ContarSolicitudesAsync(string? estado, string? moduloOrigen, CancellationToken cancellationToken);
+    Task<long> ContarSolicitudesAsync(
+        string? estado,
+        string? moduloOrigen,
+        string? prioridad,
+        CancellationToken cancellationToken);
     Task<IReadOnlyList<SolicitudListadoDatos>> ListarSolicitudesAsync(
         string? estado,
         string? moduloOrigen,
+        string? prioridad,
         int offset,
         int limite,
         CancellationToken cancellationToken);

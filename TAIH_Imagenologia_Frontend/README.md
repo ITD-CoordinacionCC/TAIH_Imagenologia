@@ -28,12 +28,13 @@ La dirección de la API se configura en `js/config.js`. Si cambias el origen del
 
 | Flujo | Acciones y endpoints |
 |---|---|
-| Cola de solicitudes | Lista paginada desde PostgreSQL, filtros por estado/origen y búsqueda por folio: `GET /api/solicitudes` y `GET /api/solicitudes/{folioSolicitud}` |
+| Cola de solicitudes | Lista paginada con filtros por estado, origen y prioridad; pendientes y urgentes primero: `GET /api/solicitudes` y `GET /api/solicitudes/{folioSolicitud}` |
 | Recepción y triage | Marcar `RECHAZADA` con motivo, o abrir una solicitud y programarla |
 | Programación | Consultar catálogo y equipos operativos; reservar equipo y horario: `GET /api/catalogo/estudios`, `GET /api/equipos?modalidad=RX`, `POST /api/solicitudes/{folioSolicitud}/programacion` |
 | Atención del estudio | Desde `PROGRAMADA`, registrar la realización directamente |
+| Preparación y atención del paciente | Registrar identidad, preparación, orientación y asistencia: `PUT /api/solicitudes/{folioSolicitud}/atencion-paciente` |
 | Realización | Guardar referencias `accessionNumber`, `dicomStudyInstanceUid` y `pacsStudyId`, sin enviar los archivos de imagen |
-| Informe | Firmar hallazgos/conclusión. En consulta y respuesta se exponen también como `texto`, `conclusion`, `fechaInforme` y `personalUuid` |
+| Informe | Firmar y consultar usando los nombres de la guía: `radiologoUuid`, `hallazgos`, `impresion`, `fechaInterpretacion`. También se conservan alias compatibles con Urgencias. |
 | Cancelación | Cancelar solicitudes `SOLICITADA` o `PROGRAMADA`; una agenda programada se libera |
 | Mantenimiento | Consultar equipos incluso fuera de servicio con `GET /api/equipos?modalidad=RX&incluirNoOperativos=true`; consultar, crear, completar o cancelar mantenimientos |
 
@@ -43,5 +44,8 @@ Todos los endpoints usan la misma base `/api`. Los detalles del cuerpo JSON est�
 
 - El frontend refleja datos persistidos en la API; `localStorage` solo conserva preferencias de interfaz como el último radiólogo/equipo seleccionado.
 - El sistema no incluye autenticación ni autorización por roles. No expongas la API fuera del entorno local hasta configurar el proveedor de identidad y las cuentas de servicio del proyecto.
+- Para bases existentes, ejecuta `db/migrations/003_atencion_paciente_solicitud.sql` en pgAdmin antes de usar el registro de atención al paciente. Las bases nuevas obtienen la tabla desde `db/schema.sql`.
+- La API no se conecta al PACS ni muestra las imágenes; solo guarda sus identificadores DICOM/PACS. Se necesita desplegar e integrar un PACS con visor para visualizar radiografías.
+- El botón de crear solicitudes de prueba se muestra solo en localhost cuando `MODO_DESARROLLO` está activo; en el despliegue debe estar desactivado. Los módulos clínicos crean solicitudes desde sus backends llamando a la API.
 - Para producción configura `Cors:AllowedOrigins` con el origen HTTPS exacto del frontend y cambia `API_BASE_URL` en `js/config.js` a la URL desplegada de la API. No coloques secretos en el JavaScript del navegador.
 - Las fechas se envían con zona `-06:00` y se presentan en `America/Mexico_City`.

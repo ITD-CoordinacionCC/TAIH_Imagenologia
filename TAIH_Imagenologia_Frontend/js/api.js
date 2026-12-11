@@ -55,10 +55,11 @@
     ApiError,
     health: () => request("GET", "/api/health/database"),
 
-    listarSolicitudes: ({ estado, moduloOrigen, pagina = 1, tamano = 25 } = {}) => {
+    listarSolicitudes: ({ estado, moduloOrigen, prioridad, pagina = 1, tamano = 25 } = {}) => {
       const params = new URLSearchParams({ pagina: String(pagina), tamano: String(tamano) });
       if (estado) params.set("estado", estado);
       if (moduloOrigen) params.set("moduloOrigen", moduloOrigen);
+      if (prioridad) params.set("prioridad", prioridad);
       return request("GET", `/api/solicitudes?${params.toString()}`);
     },
     crearSolicitud: (attrs) => request("POST", "/api/solicitudes", doc("solicitudEstudio", attrs)),
@@ -66,6 +67,9 @@
     cambiarEstadoSolicitud: (folio, estado, motivoRechazo = null) =>
       request("PATCH", `/api/solicitudes/${enc(folio)}/estado`,
         doc("cambioEstadoSolicitud", { estado, motivoRechazo })),
+    guardarAtencionPaciente: (folio, attrs) =>
+      request("PUT", `/api/solicitudes/${enc(folio)}/atencion-paciente`,
+        doc("atencionPacienteSolicitud", attrs)),
     programar: (folio, equipoId, fechaHoraInicio) =>
       request("POST", `/api/solicitudes/${enc(folio)}/programacion`,
         doc("programacionSolicitud", { equipoId, fechaHoraInicio })),

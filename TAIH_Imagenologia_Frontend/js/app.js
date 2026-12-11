@@ -3,6 +3,11 @@
   const API = window.ImgApi;
   const CFG = window.APP_CONFIG;
   const app = document.getElementById("app");
+  const puedeCrearSolicitudDePrueba = CFG.MODO_DESARROLLO &&
+    ["localhost", "127.0.0.1"].includes(window.location.hostname);
+  const botonNuevaSolicitud = puedeCrearSolicitudDePrueba
+    ? '<button class="btn btn-primary" id="btnNueva"><i class="bi bi-plus-lg me-1"></i>Nueva solicitud de prueba</button>'
+    : "";
 
   // ---------------------------------------------------------------- utilidades
   const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({
@@ -83,6 +88,15 @@
   const badgeEstado = (estado) => {
     const e = ESTADOS_SOLICITUD[estado] || { clase: "text-bg-secondary", texto: estado || "—", icono: "question" };
     return `<span class="badge ${e.clase}"><i class="bi bi-${e.icono} me-1"></i>${esc(e.texto)}</span>`;
+  };
+
+  const badgePrioridad = (prioridad) => {
+    const config = {
+      CRITICA: ["text-bg-danger", "Crítica"],
+      URGENTE: ["text-bg-warning", "Urgente"],
+      NORMAL: ["text-bg-secondary", "Normal"]
+    }[prioridad] || ["text-bg-secondary", prioridad || "—"];
+    return `<span class="badge ${config[0]}">${esc(config[1])}</span>`;
   };
 
   const MODULOS = { URG: "Urgencias", PISO: "Piso Hospitalario", QX: "Quirófano", CE: "Consulta Externa" };
@@ -172,6 +186,7 @@
   let paginaSolicitudes = 1;
   let filtroEstadoSolicitudes = "";
   let filtroModuloSolicitudes = "";
+  let filtroPrioridadSolicitudes = "";
 
   async function vistaSolicitudes(pagina = paginaSolicitudes) {
     paginaSolicitudes = pagina;
@@ -181,6 +196,7 @@
       respuesta = await API.listarSolicitudes({
         estado: filtroEstadoSolicitudes,
         moduloOrigen: filtroModuloSolicitudes,
+        prioridad: filtroPrioridadSolicitudes,
         pagina,
         tamano: 25
       });
@@ -188,10 +204,11 @@
       app.innerHTML = `
         <div class="d-flex justify-content-between align-items-start gap-3 mb-4">
           <div><h1 class="h3 mb-1">Solicitudes de estudio</h1><p class="text-muted">Cola de solicitudes de Imagenología</p></div>
-          <button class="btn btn-primary" id="btnNueva"><i class="bi bi-plus-lg me-1"></i>Nueva solicitud de prueba</button>
+          ${botonNuevaSolicitud}
         </div>${alerta("danger", e.message)}
         <button class="btn btn-outline-primary" id="btnReintentar"><i class="bi bi-arrow-clockwise me-1"></i>Reintentar</button>`;
-      document.getElementById("btnNueva").onclick = abrirNuevaSolicitud;
+      const btnNueva = document.getElementById("btnNueva");
+      if (btnNueva) btnNueva.onclick = abrirNuevaSolicitud;
       document.getElementById("btnReintentar").onclick = () => vistaSolicitudes(pagina);
       return;
     }
@@ -204,7 +221,7 @@
         <td><a href="#/solicitud/${encodeURIComponent(s.folioSolicitud)}" class="fw-semibold text-decoration-none">${esc(s.folioSolicitud)}</a></td>
         <td>${esc(s.moduloOrigen)}</td>
         <td>${esc(s.estudio)}</td>
-        <td>${esc(s.prioridad)}</td>
+        <td>${badgePrioridad(s.prioridad)}</td>
         <td>${badgeEstado(s.estado)}</td>
         <td class="text-muted small">${fmtFecha(s.fechaActualizacion)}</td>
         <td class="text-end"><a class="btn btn-sm btn-outline-primary" href="#/solicitud/${encodeURIComponent(s.folioSolicitud)}"><i class="bi bi-eye"></i> Ver</a></td>
@@ -213,25 +230,28 @@
 
     app.innerHTML = `
       <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
-        <div><h1 class="h3 mb-1">Solicitudes de estudio</h1><p class="text-muted mb-0">${esc(meta.total)} solicitudes recibidas</p></div>
-        <button class="btn btn-primary" id="btnNueva"><i class="bi bi-plus-lg me-1"></i>Nueva solicitud de prueba</button>
+        <div><h1 class="h3 mb-1">Solicitudes de estudio</h1><p class="text-muted mb-0">${esc(meta.total)} solicitudes recibidas · pendientes urgentes primero</p></div>
+        ${botonNuevaSolicitud}
       </div>
       <div class="card mb-4"><div class="card-body">
         <div class="row g-3 align-items-end">
-          <div class="col-md-4"><label class="form-label" for="filtroEstado">Estado</label>
+          <div class="col-lg-3 col-md-6"><label class="form-label" for="filtroEstado">Estado</label>
             <select id="filtroEstado" class="form-select">
               <option value="">Todos</option>
               <option>SOLICITADA</option><option>PROGRAMADA</option>
               <option>REALIZADA</option><option>INFORMADA</option><option>CANCELADA</option><option>RECHAZADA</option>
             </select>
           </div>
-          <div class="col-md-4"><label class="form-label" for="filtroModulo">Módulo de origen</label>
+          <div class="col-lg-3 col-md-6"><label class="form-label" for="filtroModulo">Módulo de origen</label>
             <select id="filtroModulo" class="form-select">
               <option value="">Todos</option><option value="URG">Urgencias</option><option value="PISO">Piso Hospitalario</option>
               <option value="QX">Quirófano</option><option value="CE">Consulta Externa</option>
             </select>
           </div>
-          <div class="col-md-4 d-grid"><button class="btn btn-outline-primary" id="btnFiltrar"><i class="bi bi-funnel me-1"></i>Aplicar filtros</button></div>
+          <div class="col-lg-3 col-md-6"><label class="form-label" for="filtroPrioridad">Prioridad</label>
+            <select id="filtroPrioridad" class="form-select"><option value="">Todas</option><option value="CRITICA">Crítica</option><option value="URGENTE">Urgente</option><option value="NORMAL">Normal</option></select>
+          </div>
+          <div class="col-lg-3 col-md-6 d-grid"><button class="btn btn-outline-primary" id="btnFiltrar"><i class="bi bi-funnel me-1"></i>Aplicar filtros</button></div>
           <form id="formBuscar" class="col-12 row g-2 align-items-end">
             <div class="col-md-8"><label for="folioBuscar" class="form-label">Buscar un folio específico</label>
               <input id="folioBuscar" class="form-control" placeholder="IMG-2026-000001" required></div>
@@ -253,10 +273,13 @@
 
     document.getElementById("filtroEstado").value = filtroEstadoSolicitudes;
     document.getElementById("filtroModulo").value = filtroModuloSolicitudes;
-    document.getElementById("btnNueva").onclick = abrirNuevaSolicitud;
+    document.getElementById("filtroPrioridad").value = filtroPrioridadSolicitudes;
+    const btnNueva = document.getElementById("btnNueva");
+    if (btnNueva) btnNueva.onclick = abrirNuevaSolicitud;
     document.getElementById("btnFiltrar").onclick = () => {
       filtroEstadoSolicitudes = document.getElementById("filtroEstado").value;
       filtroModuloSolicitudes = document.getElementById("filtroModulo").value;
+      filtroPrioridadSolicitudes = document.getElementById("filtroPrioridad").value;
       vistaSolicitudes(1);
     };
     document.getElementById("btnAnterior").onclick = () => vistaSolicitudes(pagina - 1);
@@ -380,6 +403,7 @@
     const acciones = [];
     if (sol.estado === "SOLICITADA") acciones.push(`<button class="btn btn-primary" data-accion="programar"><i class="bi bi-calendar-plus me-1"></i>Programar estudio</button>`);
     if (sol.estado === "PROGRAMADA") acciones.push(`<button class="btn btn-warning" data-accion="realizar"><i class="bi bi-camera me-1"></i>Registrar realización</button>`);
+    if (sol.estado === "PROGRAMADA") acciones.push(`<button class="btn btn-outline-primary" data-accion="atencion"><i class="bi bi-person-check me-1"></i>Atención al paciente</button>`);
     if (sol.estado === "REALIZADA") acciones.push(`<button class="btn btn-success" data-accion="informe"><i class="bi bi-pen me-1"></i>Firmar informe</button>`);
     if (sol.estado === "SOLICITADA") acciones.push(`<button class="btn btn-outline-warning" data-accion="rechazar"><i class="bi bi-slash-circle me-1"></i>Rechazar</button>`);
     if (sol.estado === "SOLICITADA" || sol.estado === "PROGRAMADA") acciones.push(`<button class="btn btn-outline-danger" data-accion="cancelar"><i class="bi bi-x-circle me-1"></i>Cancelar solicitud</button>`);
@@ -395,6 +419,17 @@
       <p class="text-muted small mb-0 mt-2"><i class="bi bi-info-circle"></i> Programación consultada desde la API.</p>`
       : `<p class="text-muted mb-0">${sol.estado === "SOLICITADA" ? "Aún no se ha programado." : "No hay información de agenda disponible."}</p>`;
 
+    const atencion = sol.atencionPaciente;
+    const tarjetaAtencion = atencion ? `
+      <div class="row g-2">
+        <div class="col-sm-6">Identidad: ${atencion.identidadVerificada ? '<span class="text-success">Verificada</span>' : '<span class="text-muted">Pendiente</span>'}</div>
+        <div class="col-sm-6">Preparación: ${atencion.preparacionConfirmada ? '<span class="text-success">Confirmada</span>' : '<span class="text-muted">Pendiente</span>'}</div>
+        <div class="col-sm-6">Orientación: ${atencion.explicacionProporcionada ? '<span class="text-success">Proporcionada</span>' : '<span class="text-muted">Pendiente</span>'}</div>
+        <div class="col-sm-6">Asistencia: ${atencion.asistenciaRequerida ? (atencion.asistenciaProporcionada ? '<span class="text-success">Proporcionada</span>' : '<span class="text-warning">Requerida</span>') : 'No requerida'}</div>
+        <div class="col-12 mt-2"><span class="text-muted">Observaciones:</span> ${esc(atencion.observaciones || '—')}</div>
+        <div class="col-12 small text-muted">Responsable: ${esc(atencion.responsableId || '—')} · ${fmtFecha(atencion.actualizadaEn)}</div>
+      </div>` : `<p class="text-muted mb-0">Aún no hay preparación u orientación registrada.</p>`;
+
     const real = sol.realizacion;
     const tarjetaReal = real ? `
       <dl class="row dl-compact mb-0">
@@ -407,11 +442,11 @@
     const inf = sol.informe;
     const tarjetaInf = inf ? `
       <div class="mb-2">${inf.firmado ? '<span class="badge text-bg-success"><i class="bi bi-patch-check me-1"></i>Firmado</span>' : '<span class="badge text-bg-secondary">Sin firma</span>'}</div>
-      <h6 class="text-muted mb-1">Texto / hallazgos</h6><p style="white-space:pre-wrap">${esc(inf.texto)}</p>
-      <h6 class="text-muted mb-1">Conclusión</h6><p style="white-space:pre-wrap">${esc(inf.conclusion)}</p>
+      <h6 class="text-muted mb-1">Hallazgos</h6><p style="white-space:pre-wrap">${esc(inf.hallazgos ?? inf.texto)}</p>
+      <h6 class="text-muted mb-1">Impresión diagnóstica</h6><p style="white-space:pre-wrap">${esc(inf.impresion ?? inf.conclusion)}</p>
       <dl class="row dl-compact mb-0">
-        <dt class="col-sm-4">Personal (UUID)</dt><dd class="col-sm-8 mono">${esc(inf.personalUuid)}</dd>
-        <dt class="col-sm-4">Fecha de informe</dt><dd class="col-sm-8">${fmtFecha(inf.fechaInforme)}</dd>
+        <dt class="col-sm-4">Radiólogo (UUID)</dt><dd class="col-sm-8 mono">${esc(inf.radiologoUuid ?? inf.personalUuid)}</dd>
+        <dt class="col-sm-4">Fecha de interpretación</dt><dd class="col-sm-8">${fmtFecha(inf.fechaInterpretacion ?? inf.fechaInforme)}</dd>
       </dl>` : `<p class="text-muted mb-0">Sin informe.</p>`;
 
     app.innerHTML = `
@@ -451,6 +486,12 @@
         </div>
         <div class="col-lg-6">
           <div class="card h-100">
+            <div class="card-header"><i class="bi bi-person-heart me-1"></i>Preparación y atención del paciente</div>
+            <div class="card-body">${tarjetaAtencion}<p class="small text-muted mt-2 mb-0">Registro operativo; sigue las indicaciones clínicas del estudio.</p></div>
+          </div>
+        </div>
+        <div class="col-lg-6">
+          <div class="card h-100">
             <div class="card-header"><i class="bi bi-camera me-1"></i>Realización (referencias PACS/DICOM)</div>
             <div class="card-body">${tarjetaReal}</div>
           </div>
@@ -472,6 +513,7 @@
     const handlers = {
       programar: abrirProgramar,
       realizar: abrirRealizacion,
+      atencion: abrirAtencionPaciente,
       informe: abrirInforme,
       cancelar: abrirCancelar,
       rechazar: abrirRechazar
@@ -480,6 +522,41 @@
   }
 
   // ------------------------------------------------------------ acciones
+  function abrirAtencionPaciente(sol) {
+    const a = sol.atencionPaciente || {};
+    const checked = (value) => value ? "checked" : "";
+    abrirModal({
+      titulo: `Preparación y atención · ${sol.folioSolicitud}`,
+      textoBoton: "Guardar registro",
+      claseBoton: "btn-primary",
+      cuerpo: `
+        <p class="small text-muted">Registra la verificación y asistencia realizadas. Este checklist no sustituye las indicaciones clínicas específicas.</p>
+        <form class="row g-3">
+          <div class="col-md-6 form-check ms-2"><input id="apIdentidad" class="form-check-input" type="checkbox" ${checked(a.identidadVerificada)}><label class="form-check-label" for="apIdentidad">Identidad del paciente verificada</label></div>
+          <div class="col-md-6 form-check ms-2"><input id="apPreparacion" class="form-check-input" type="checkbox" ${checked(a.preparacionConfirmada)}><label class="form-check-label" for="apPreparacion">Preparación indicada confirmada</label></div>
+          <div class="col-md-6 form-check ms-2"><input id="apExplicacion" class="form-check-input" type="checkbox" ${checked(a.explicacionProporcionada)}><label class="form-check-label" for="apExplicacion">Procedimiento explicado al paciente</label></div>
+          <div class="col-md-6 form-check ms-2"><input id="apAsistenciaRequerida" class="form-check-input" type="checkbox" ${checked(a.asistenciaRequerida)}><label class="form-check-label" for="apAsistenciaRequerida">Requiere asistencia adicional</label></div>
+          <div class="col-md-6 form-check ms-2"><input id="apAsistencia" class="form-check-input" type="checkbox" ${checked(a.asistenciaProporcionada)}><label class="form-check-label" for="apAsistencia">Asistencia proporcionada</label></div>
+          <div class="col-md-6"><label class="form-label" for="apResponsable">Responsable (opcional)</label><input id="apResponsable" class="form-control" maxlength="100" value="${esc(a.responsableId || "")}"></div>
+          <div class="col-12"><label class="form-label" for="apObservaciones">Observaciones (opcional)</label><textarea id="apObservaciones" class="form-control" rows="3" maxlength="2000">${esc(a.observaciones || "")}</textarea></div>
+        </form>`,
+      alGuardar: async (el) => {
+        const v = (id) => el.querySelector("#" + id);
+        await API.guardarAtencionPaciente(sol.folioSolicitud, {
+          identidadVerificada: v("apIdentidad").checked,
+          preparacionConfirmada: v("apPreparacion").checked,
+          explicacionProporcionada: v("apExplicacion").checked,
+          asistenciaRequerida: v("apAsistenciaRequerida").checked,
+          asistenciaProporcionada: v("apAsistencia").checked,
+          responsableId: v("apResponsable").value.trim() || null,
+          observaciones: v("apObservaciones").value.trim() || null
+        });
+        toast("Atención del paciente guardada.");
+        vistaDetalle(sol.folioSolicitud);
+      }
+    });
+  }
+
   async function abrirProgramar(sol) {
     abrirModal({
       titulo: `Programar ${sol.folioSolicitud}`,

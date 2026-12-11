@@ -169,10 +169,10 @@ Responde `404` si el folio no existe. `realizacion` e `informe` son `null` hasta
       },
       "informe": {
         "informeId": 1,
-        "texto": "No se observan lesiones óseas agudas.",
-        "conclusion": "Estudio sin alteraciones agudas.",
-        "fechaInforme": "2026-12-10T21:20:00+00:00",
-        "personalUuid": "b3f1a814-5d63-4ee1-8af2-6e19b6c2f809",
+        "radiologoUuid": "b3f1a814-5d63-4ee1-8af2-6e19b6c2f809",
+        "hallazgos": "No se observan lesiones óseas agudas.",
+        "impresion": "Estudio sin alteraciones agudas.",
+        "fechaInterpretacion": "2026-12-10T21:20:00+00:00",
         "firmado": true
       }
     }
@@ -185,6 +185,8 @@ Responde `404` si el folio no existe. `realizacion` e `informe` son `null` hasta
 `GET /api/solicitudes?estado=SOLICITADA&moduloOrigen=URG&pagina=1&tamano=25`
 
 Todos los filtros son opcionales. `estado` acepta los estados oficiales; `moduloOrigen` acepta `URG`, `PISO`, `QX` o `CE`; `tamano` va de 1 a 100. La respuesta contiene `data` con solicitudes y `meta` con página, tamaño, total y total de páginas.
+
+También se puede filtrar por prioridad: `?prioridad=URGENTE`. Si no se filtra, solicitudes `SOLICITADA`/`PROGRAMADA` aparecen antes que las cerradas y se ordenan por prioridad `CRITICA`, `URGENTE`, `NORMAL`; la actualización más reciente desempata.
 
 ### Fechas
 
@@ -253,6 +255,31 @@ Solo se permite cuando el estado es `PROGRAMADA`. La operación registra el estu
 ```
 
 Las imágenes no se envían en el JSON ni se guardan en la base de Imagenología. PACS conserva los archivos; Imagenología guarda los identificadores para localizarlos.
+
+### Registrar preparación y atención del paciente
+
+`PUT /api/solicitudes/{folioSolicitud}/atencion-paciente`
+
+Solo se permite en estado `PROGRAMADA`. El checklist se puede guardar o actualizar antes de registrar la realización. No bloquea la realización y no reemplaza las indicaciones clínicas propias de cada estudio.
+
+```json
+{
+  "data": {
+    "type": "atencionPacienteSolicitud",
+    "attributes": {
+      "identidadVerificada": true,
+      "preparacionConfirmada": true,
+      "explicacionProporcionada": true,
+      "asistenciaRequerida": false,
+      "asistenciaProporcionada": false,
+      "observaciones": "Paciente orientado sobre el procedimiento",
+      "responsableId": "tecnico-123"
+    }
+  }
+}
+```
+
+El detalle devuelve el registro en `atencionPaciente`, o `null` si todavía no existe. No almacena nombre ni otros datos identificables del paciente.
 
 ### Firmar el informe radiológico
 
@@ -357,18 +384,20 @@ El estado admite `completado` o `cancelado`. Solo se actualizan mantenimientos `
 | `accessionNumber` / UID DICOM / ID PACS | `estudios_realizados`; se guardan identificadores, no imágenes. |
 | `radiologoUuid` / `hallazgos` / `impresion` | `informes_radiologicos.radiologo_id` / `hallazgos` / `impresion`. |
 
-## Propuesta de informe de Urgencias
+## Nombres de informe
 
-Urgencias propuso `informe.texto`, `conclusion`, `fechaInforme` y `personalUuid`. El GET de detalle y la respuesta de creación del informe exponen esos nombres:
+El contrato principal de esta guía —y el que debe usar Piso Hospitalario— es `radiologoUuid`, `hallazgos`, `impresion` y `fechaInterpretacion`, tal como aparece en el ejemplo del GET de detalle.
 
-| Propuesta de Urgencias | Campo actual en Imagenología |
+Para mantener compatibilidad con la propuesta de Urgencias, el GET y la respuesta de creación incluyen además los siguientes alias:
+
+| Alias de Urgencias | Campo principal de la guía |
 |---|---|
-| `texto` | `informes_radiologicos.hallazgos` |
-| `conclusion` | `informes_radiologicos.impresion` |
-| `fechaInforme` | Fecha de firma, generada por Imagenología. |
-| `personalUuid` | `radiologoUuid`, UUID del radiólogo que firma. |
+| `texto` | `hallazgos` |
+| `conclusion` | `impresion` |
+| `fechaInforme` | `fechaInterpretacion` |
+| `personalUuid` | `radiologoUuid` |
 
-El request para registrar el informe permanece con `radiologoUuid`, `hallazgos` e `impresion`; los alias se usan para compartir el resultado.
+El request para registrar el informe permanece con `radiologoUuid`, `hallazgos` e `impresion`. Los módulos que sigan esta guía pueden ignorar los alias adicionales.
 
 ## Pendiente de coordinación
 
@@ -377,3 +406,15 @@ El request para registrar el informe permanece con `radiologoUuid`, `hallazgos` 
 - Confirmar si Expediente Clínico consumirá el GET de solicitud para consultar informe y referencias PACS.
 
 **Fuentes técnicas:** `TAIH_Imagenologia.Api/README.md`, controladores de Solicitudes, Catálogos y Mantenimientos, y `db/schema.sql`.
+
+## Cobertura de las actividades del servicio
+
+| Actividad de Imagenología | Cobertura del sistema |
+|---|---|
+| Realización de estudios | Agenda equipo/horario y registra las referencias del estudio realizado. La ejecución física la hace el personal con el equipo. |
+| Apoyo al diagnóstico | Guarda referencias DICOM/PACS; para mostrar la imagen se necesita configurar un PACS y un visor. |
+| Interpretación | Registra y firma informes radiológicos. |
+| Atención al paciente | Guarda checklist de identidad, preparación, orientación y asistencia. |
+| Mantenimiento | Programa y administra mantenimientos, y evita reservar equipo en periodos bloqueados. |
+| Gestión de estudios e imágenes | Gestiona solicitudes, agenda, realización e informe. Las imágenes quedan en el PACS. |
+| Atención oportuna | Prioriza solicitudes pendientes/programadas y ordena `CRITICA`, `URGENTE`, `NORMAL`; la prioridad clínica la define el módulo solicitante. |

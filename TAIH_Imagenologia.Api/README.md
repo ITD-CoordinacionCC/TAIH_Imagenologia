@@ -12,7 +12,7 @@ Opcionalmente filtra por código de modalidad, por ejemplo `GET /api/catalogo/es
 
 `GET /api/equipos?modalidad=RX`
 
-El parámetro `modalidad` es obligatorio y acepta códigos activos como `RX`, `US`, `CT` o `MR`. Devuelve equipos cuyo estado actual es `operativo`, con su ID, código, nombre y sala; usa el ID como `equipoId` al programar. La disponibilidad durante un periodo de mantenimiento se valida al reservar y tendrá su consulta administrativa en el siguiente paso.
+El parámetro `modalidad` es obligatorio y acepta códigos activos como `RX`, `US`, `CT` o `MR`. Devuelve equipos cuyo estado actual es `operativo`, con su ID, código, nombre y sala; usa el ID como `equipoId` al programar. Agrega `incluirNoOperativos=true` para que la pantalla administrativa también liste equipos en mantenimiento o fuera de servicio. La API evita reservar un equipo durante un mantenimiento activo.
 
 ## Mantenimiento de equipos
 
@@ -62,7 +62,7 @@ Devuelve los mantenimientos del equipo ordenados por fecha de inicio descendente
 
 ## Primer contrato: solicitudes de estudios
 
-Antes de ejecutar una base creada con el esquema anterior, aplica `db/migrations/001_solicitudes_integracion.sql` en pgAdmin. Después inicia la API desde Visual Studio o con `dotnet run --project TAIH_Imagenologia.Api`.
+En una base que ya existe, ejecuta en pgAdmin `db/migrations/001_solicitudes_integracion.sql`, `002_reparar_folios_vacios.sql` y `003_atencion_paciente_solicitud.sql` en ese orden, si aún no fueron aplicadas. Una base nueva debe crearse usando el `db/schema.sql` actualizado. Después inicia la API desde Visual Studio o con `dotnet run --project TAIH_Imagenologia.Api`.
 
 ### Registrar solicitud
 
@@ -87,6 +87,12 @@ Antes de ejecutar una base creada con el esquema anterior, aplica `db/migrations
 ```
 
 Los módulos aceptados son `URG`, `PISO`, `QX` y `CE`; prioridades: `NORMAL`, `URGENTE`, `CRITICA`. El catálogo inicial está en `catalogo_estudios`. Repetir el par `moduloOrigen` + `claveOrigen` devuelve la solicitud existente sin duplicarla.
+
+### Consultar y priorizar la cola
+
+`GET /api/solicitudes?estado=SOLICITADA&moduloOrigen=URG&prioridad=URGENTE&pagina=1&tamano=25`
+
+Los filtros son opcionales. `tamano` acepta de 1 a 100. Sin filtros, la cola coloca primero solicitudes pendientes/programadas y luego ordena por prioridad `CRITICA`, `URGENTE`, `NORMAL`, usando la actualización más reciente como desempate.
 
 ### Consultar solicitud
 
@@ -151,7 +157,32 @@ Los tres identificadores son obligatorios; `observaciones` es opcional. Solo se 
 
 Solo se acepta una solicitud `REALIZADA`. El endpoint guarda el informe como firmado, actualiza la solicitud a `INFORMADA` y registra `firmado_en` en UTC dentro de una transacción. Cada estudio admite un solo informe firmado; un segundo intento responde `409`. Responde `404` si no existe el folio, `409` si el estudio no está realizado o ya tiene informe, y `400` si los campos faltan o no son válidos.
 
-El `GET /api/solicitudes/{folioSolicitud}` incluye `realizacion` con las referencias DICOM/PACS e `informe` con `hallazgos`, `impresion`, UUID del radiólogo y fecha de interpretación; antes de firmar, `informe` es `null`.
+El `GET /api/solicitudes/{folioSolicitud}` incluye la programación guardada, el checklist `atencionPaciente`, las referencias DICOM/PACS y el informe. El informe se expone como `texto`, `conclusion`, `fechaInforme` y `personalUuid`; `atencionPaciente` e `informe` son `null` si todavía no se registran.
+
+### Registrar preparación y atención del paciente
+
+`PUT /api/solicitudes/{folioSolicitud}/atencion-paciente`
+
+Solo se permite cuando la solicitud está `PROGRAMADA`. El checklist se guarda por solicitud y puede actualizarse antes de registrar la realización. Es un registro operativo, no reemplaza el protocolo clínico ni bloquea la realización.
+
+```json
+{
+  "data": {
+    "type": "atencionPacienteSolicitud",
+    "attributes": {
+      "identidadVerificada": true,
+      "preparacionConfirmada": true,
+      "explicacionProporcionada": true,
+      "asistenciaRequerida": false,
+      "asistenciaProporcionada": false,
+      "observaciones": "Paciente orientado sobre el procedimiento",
+      "responsableId": "tecnico-123"
+    }
+  }
+}
+```
+
+El `GET /api/solicitudes/{folioSolicitud}` devuelve este registro en `atencionPaciente`, o `null` si todavía no se captura.
 
 ### Cancelar una solicitud
 

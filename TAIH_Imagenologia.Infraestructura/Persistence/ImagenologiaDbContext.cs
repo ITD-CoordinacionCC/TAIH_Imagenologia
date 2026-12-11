@@ -8,6 +8,7 @@ public sealed class ImagenologiaDbContext(
     DbContextOptions<ImagenologiaDbContext> options) : DbContext(options)
 {
     public DbSet<Solicitud> Solicitudes => Set<Solicitud>();
+    public DbSet<AtencionPacienteSolicitud> AtencionesPaciente => Set<AtencionPacienteSolicitud>();
     public DbSet<EstudioCatalogo> CatalogoEstudios => Set<EstudioCatalogo>();
     public DbSet<Equipo> Equipos => Set<Equipo>();
     public DbSet<Modalidad> Modalidades => Set<Modalidad>();

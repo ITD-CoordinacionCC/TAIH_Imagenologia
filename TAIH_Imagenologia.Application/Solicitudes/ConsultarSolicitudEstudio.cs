@@ -22,6 +22,7 @@ public sealed record SolicitudConsultada(
     RealizacionConsultada? Realizacion,
     InformeConsultado? Informe,
     ProgramacionConsultada? Programacion,
+    AtencionPacienteDatos? AtencionPaciente,
     string? MotivoDevolucion,
     string? MotivoCancelacion);
 
@@ -48,7 +49,9 @@ public sealed record ProgramacionConsultada(
     string Inicio,
     string Fin);
 
-public sealed class ConsultarSolicitudEstudioHandler(ISolicitudRepository solicitudes)
+public sealed class ConsultarSolicitudEstudioHandler(
+    ISolicitudRepository solicitudes,
+    IAtencionPacienteRepository atenciones)
     : IRequestHandler<ConsultarSolicitudEstudioQuery, SolicitudConsultada?>
 {
     public async Task<SolicitudConsultada?> Handle(
@@ -63,6 +66,7 @@ public sealed class ConsultarSolicitudEstudioHandler(ISolicitudRepository solici
         var realizacion = await solicitudes.ObtenerRealizacionAsync(solicitud.Id, cancellationToken);
         var informe = await solicitudes.ObtenerInformeAsync(solicitud.Id, cancellationToken);
         var programacion = await solicitudes.ObtenerProgramacionAsync(solicitud.Id, cancellationToken);
+        var atencionPaciente = await atenciones.ObtenerPorSolicitudAsync(solicitud.Id, cancellationToken);
 
         return new SolicitudConsultada(
             solicitud.SolicitudUuid,
@@ -80,6 +84,7 @@ public sealed class ConsultarSolicitudEstudioHandler(ISolicitudRepository solici
             realizacion,
             informe,
             programacion,
+            atencionPaciente,
             solicitud.MotivoDevolucion,
             solicitud.MotivoCancelacion);
     }

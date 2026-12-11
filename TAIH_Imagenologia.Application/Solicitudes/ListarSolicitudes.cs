@@ -5,6 +5,7 @@ namespace TAIH_Imagenologia.Application.Solicitudes;
 public sealed record ListarSolicitudesQuery(
     string? Estado,
     string? ModuloOrigen,
+    string? Prioridad,
     int Pagina = 1,
     int Tamano = 25) : IRequest<SolicitudesPaginadas>;
 
@@ -72,8 +73,15 @@ public sealed class ListarSolicitudesHandler(ISolicitudRepository solicitudes)
         }
 
         var offset = checked((request.Pagina - 1) * request.Tamano);
-        var total = await solicitudes.ContarSolicitudesAsync(estado, moduloInterno, cancellationToken);
-        var rows = await solicitudes.ListarSolicitudesAsync(estado, moduloInterno, offset, request.Tamano, cancellationToken);
+        var prioridad = string.IsNullOrWhiteSpace(request.Prioridad)
+            ? null
+            : request.Prioridad.Trim().ToUpperInvariant();
+        if (prioridad is not null && prioridad is not ("NORMAL" or "URGENTE" or "CRITICA"))
+            throw new SolicitudInvalidaException("prioridad debe ser NORMAL, URGENTE o CRITICA.");
+
+        var total = await solicitudes.ContarSolicitudesAsync(estado, moduloInterno, prioridad, cancellationToken);
+        var rows = await solicitudes.ListarSolicitudesAsync(
+            estado, moduloInterno, prioridad, offset, request.Tamano, cancellationToken);
         var items = rows.Select(row => new SolicitudListaItem(
             row.SolicitudId,
             row.FolioSolicitud,

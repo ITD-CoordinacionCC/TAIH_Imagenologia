@@ -25,6 +25,8 @@ La cadena se guarda localmente con .NET User Secrets, fuera del repositorio. En 
 
 La API usa Npgsql y ofrece `GET /api/health/database` para comprobar la conexión.
 
+Si la base `hsp_imagenologia` ya existía antes del checklist de atención al paciente, ejecuta una vez `db/migrations/003_atencion_paciente_solicitud.sql` desde pgAdmin. En bases nuevas, la tabla ya está incluida en `db/schema.sql`.
+
 ## Interfaz web
 
 Sigue [las instrucciones del frontend](TAIH_Imagenologia_Frontend/README.md) para ejecutar la pantalla local en `http://localhost:5500` y conectarla a esta API.
