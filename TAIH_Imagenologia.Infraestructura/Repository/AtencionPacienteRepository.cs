@@ -1,8 +1,9 @@
 using Microsoft.EntityFrameworkCore;
 using TAIH_Imagenologia.Application.Solicitudes;
 using TAIH_Imagenologia.Domain.Solicitudes;
+using TAIH_Imagenologia.Infraestructura.Context;
 
-namespace TAIH_Imagenologia.Infraestructura.Persistence;
+namespace TAIH_Imagenologia.Infraestructura.Repository;
 
 public sealed class AtencionPacienteRepository(ImagenologiaDbContext dbContext) : IAtencionPacienteRepository
 {

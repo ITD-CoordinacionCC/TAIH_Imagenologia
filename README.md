@@ -11,6 +11,19 @@ API para gestionar solicitudes, programación y resultados de estudios de imagen
 - `TAIH_Imagenologia.Test`: pruebas automatizadas.
 - `db`: scripts y documentación de base de datos.
 
+## Arquitectura limpia
+
+```text
+TAIH_Imagenologia.Api/                 HTTP: Controllers y Contracts
+TAIH_Imagenologia.Application/         Casos de uso CQRS, handlers y puertos
+TAIH_Imagenologia.Domain/Entidades/    Entidades y reglas del dominio
+TAIH_Imagenologia.Infraestructura/
+├── Context/                           DbContext y configuraciones de EF Core
+└── Repository/                        Implementaciones de los puertos de Application
+```
+
+Las dependencias apuntan hacia el núcleo: **API → Application → Domain**. Infraestructura implementa las interfaces definidas por Application y conoce Domain para persistir sus entidades. La API registra Infraestructura en el punto de composición; los controladores no usan directamente el `DbContext`.
+
 ## Ejecutar
 
 ```powershell

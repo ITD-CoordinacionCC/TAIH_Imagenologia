@@ -2,8 +2,9 @@ using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using TAIH_Imagenologia.Application.Solicitudes;
 using TAIH_Imagenologia.Domain.Solicitudes;
+using TAIH_Imagenologia.Infraestructura.Context;
 
-namespace TAIH_Imagenologia.Infraestructura.Persistence;
+namespace TAIH_Imagenologia.Infraestructura.Repository;
 
 public sealed class SolicitudRepository(ImagenologiaDbContext dbContext) : ISolicitudRepository
 {

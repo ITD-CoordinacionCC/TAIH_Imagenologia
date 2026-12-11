@@ -3,7 +3,7 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using TAIH_Imagenologia.Domain.Equipos;
 using TAIH_Imagenologia.Domain.Solicitudes;
 
-namespace TAIH_Imagenologia.Infraestructura.Persistence.Configurations;
+namespace TAIH_Imagenologia.Infraestructura.Context.Configurations;
 
 public sealed class AgendaEquipoConfiguration : IEntityTypeConfiguration<AgendaEquipo>
 {

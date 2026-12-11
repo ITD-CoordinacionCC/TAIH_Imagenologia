@@ -1,7 +1,9 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using TAIH_Imagenologia.Infraestructura.Persistence;
+using TAIH_Imagenologia.Application.Health;
+using TAIH_Imagenologia.Infraestructura.Context;
+using TAIH_Imagenologia.Infraestructura.Repository;
 
 namespace TAIH_Imagenologia.Infraestructura;
 
@@ -23,11 +25,12 @@ public static class DependencyInjection
         services.AddDbContext<ImagenologiaDbContext>(options =>
             options.UseNpgsql(connectionString));
         services.AddScoped<TAIH_Imagenologia.Application.Solicitudes.ISolicitudRepository,
-            Persistence.SolicitudRepository>();
+            SolicitudRepository>();
         services.AddScoped<TAIH_Imagenologia.Application.Solicitudes.IAtencionPacienteRepository,
-            Persistence.AtencionPacienteRepository>();
+            AtencionPacienteRepository>();
         services.AddScoped<TAIH_Imagenologia.Application.Equipos.IMantenimientoEquipoRepository,
-            Persistence.MantenimientoEquipoRepository>();
+            MantenimientoEquipoRepository>();
+        services.AddScoped<IDatabaseHealthRepository, DatabaseHealthRepository>();
 
         return services;
     }

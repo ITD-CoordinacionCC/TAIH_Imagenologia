@@ -2,7 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using TAIH_Imagenologia.Domain.Equipos;
 using TAIH_Imagenologia.Domain.Solicitudes;
 
-namespace TAIH_Imagenologia.Infraestructura.Persistence;
+namespace TAIH_Imagenologia.Infraestructura.Context;
 
 public sealed class ImagenologiaDbContext(
     DbContextOptions<ImagenologiaDbContext> options) : DbContext(options)

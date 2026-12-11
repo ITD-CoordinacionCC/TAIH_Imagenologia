@@ -1,17 +1,17 @@
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
-using TAIH_Imagenologia.Infraestructura.Persistence;
+using MediatR;
+using TAIH_Imagenologia.Application.Health;
 
 namespace TAIH_Imagenologia.Api.Controllers;
 
 [ApiController]
 [Route("api/health/database")]
-public sealed class DatabaseHealthController(ImagenologiaDbContext dbContext) : ControllerBase
+public sealed class DatabaseHealthController(ISender sender) : ControllerBase
 {
     [HttpGet]
     public async Task<IActionResult> Get(CancellationToken cancellationToken)
     {
-        var canConnect = await dbContext.Database.CanConnectAsync(cancellationToken);
+        var canConnect = await sender.Send(new ConsultarEstadoBaseDatosQuery(), cancellationToken);
 
         if (!canConnect)
         {
