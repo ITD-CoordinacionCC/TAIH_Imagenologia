@@ -30,14 +30,19 @@ Las dependencias apuntan hacia el núcleo: **API → Application → Domain**. I
 # Si ya clonaste el repositorio, trae la librería de protecciones compartida.
 git submodule update --init --recursive
 
-# Configura una vez en esta computadora; usa el puerto de PostgreSQL que muestra pgAdmin.
-dotnet user-secrets set "ConnectionStrings:HspImagenologia" "Host=localhost;Port=5437;Database=hsp_imagenologia;Username=postgres;Password=TU_CONTRASEÑA" --project TAIH_Imagenologia.Api
+# Crea la base local en Docker (configura .env siguiendo db/README.md).
+Copy-Item .env.example .env
+notepad .env
+docker compose up -d db
+
+# Guarda la conexión local fuera del repositorio.
+dotnet user-secrets set "ConnectionStrings:HspImagenologia" "Host=localhost;Port=5437;Database=hsp_imagenologia;Username=postgres;Password=TU_CLAVE_LOCAL" --project TAIH_Imagenologia.Api
 
 # Inicia la API en el puerto usado por Postman.
 dotnet run --project TAIH_Imagenologia.Api --launch-profile http --urls http://localhost:5027
 ```
 
-La cadena se guarda localmente con .NET User Secrets, fuera del repositorio. En otra computadora, reemplaza el puerto y la contraseña por los de su servidor PostgreSQL. El código la lee mediante `builder.Configuration.GetConnectionString("HspImagenologia")`.
+La base se crea dentro de Docker y conserva sus datos en un volumen local. Cada integrante crea su propio `.env`, ignorado por Git. La cadena de conexión se guarda con .NET User Secrets, fuera del repositorio. Consulta [db/README.md](db/README.md) para pgAdmin, apagar/reiniciar y el acceso de otros módulos.
 
 La API usa Npgsql y ofrece `GET /api/health/database` para comprobar la conexión.
 

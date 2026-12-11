@@ -1,0 +1,24 @@
+services:
+  db:
+    image: postgres:17.12-alpine3.25
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-hsp_imagenologia}
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Copia .env.example a .env y define POSTGRES_PASSWORD}
+    ports:
+      - "${POSTGRES_BIND_ADDRESS:-127.0.0.1}:${POSTGRES_PORT:-5437}:5432"
+    volumes:
+      - imagenologia_pgdata:/var/lib/postgresql/data
+      - ./db/schema.sql:/docker-entrypoint-initdb.d/001_schema.sql:ro
+      - ./db/seeds/paciente_expediente_prueba.sql:/docker-entrypoint-initdb.d/010_paciente_prueba.sql:ro
+      - ./db/seeds/personal_medico_prueba.sql:/docker-entrypoint-initdb.d/020_personal_prueba.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+volumes:
+  imagenologia_pgdata:

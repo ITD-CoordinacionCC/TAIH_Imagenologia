@@ -2,6 +2,40 @@ body {
   background-color: #f4f6f9;
 }
 
+.login-screen {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 1.5rem;
+  background:
+    radial-gradient(circle at 15% 15%, rgba(13, 110, 253, 0.12), transparent 28rem),
+    linear-gradient(145deg, #f7f9fc, #edf2f8);
+}
+
+.login-card {
+  width: min(100%, 27rem);
+  padding: clamp(1.5rem, 5vw, 2.25rem);
+  border-radius: 1rem;
+}
+
+.login-brand {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 2rem;
+}
+
+.login-brand-icon {
+  display: grid;
+  width: 3.25rem;
+  height: 3.25rem;
+  place-items: center;
+  border-radius: 0.9rem;
+  background: var(--bs-primary);
+  color: #fff;
+  font-size: 1.5rem;
+}
+
 .card {
   border: 0;
   box-shadow: 0 1px 3px rgba(16, 24, 40, 0.08);

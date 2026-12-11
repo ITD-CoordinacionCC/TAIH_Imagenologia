@@ -9,6 +9,41 @@
   <link href="css/styles.css" rel="stylesheet">
 </head>
 <body>
+  <main id="loginScreen" class="login-screen">
+    <section class="login-card card" aria-labelledby="loginTitle">
+      <div class="login-brand">
+        <span class="login-brand-icon"><i class="bi bi-radioactive"></i></span>
+        <div>
+          <h1 id="loginTitle" class="h3 mb-1">Imagenología</h1>
+          <p class="text-muted mb-0">Sistema hospitalario · TAIH</p>
+        </div>
+      </div>
+
+      <div id="loginStatus" class="alert alert-danger d-none" role="alert"></div>
+
+      <form id="localLoginForm" class="d-none">
+        <p class="text-muted mb-4">Ingresa con tu cuenta de prueba local para continuar.</p>
+        <div id="localLoginError" class="alert alert-danger d-none" role="alert"></div>
+        <label class="form-label" for="localLoginUser">Usuario</label>
+        <input class="form-control mb-3" id="localLoginUser" autocomplete="username" required>
+        <label class="form-label" for="localLoginPassword">Contraseña</label>
+        <input class="form-control mb-4" id="localLoginPassword" type="password" autocomplete="current-password" required>
+        <button class="btn btn-primary w-100" type="submit">
+          <i class="bi bi-box-arrow-in-right me-1"></i>Iniciar sesión
+        </button>
+        <p class="small text-muted text-center mt-3 mb-0">Acceso de desarrollo conectado al simulador local de Seguridad.</p>
+      </form>
+
+      <div id="ssoLoginPanel" class="d-none">
+        <p class="text-muted mb-4">Inicia sesión con tu cuenta institucional para acceder al módulo.</p>
+        <button id="btnSsoLogin" class="btn btn-primary w-100" type="button">
+          <i class="bi bi-shield-lock me-1"></i>Continuar con Seguridad
+        </button>
+      </div>
+    </section>
+  </main>
+
+  <div id="appShell" class="d-none">
   <nav class="navbar navbar-expand-lg navbar-dark bg-primary shadow-sm">
     <div class="container">
       <a class="navbar-brand fw-semibold" href="#/solicitudes">
@@ -28,8 +63,6 @@
           </li>
         </ul>
         <span id="usuarioSesion" class="navbar-text text-white me-2 d-none"></span>
-        <button id="btnLoginLocal" class="btn btn-outline-light btn-sm me-2 d-none" type="button">Entrar (prueba local)</button>
-        <button id="btnLogin" class="btn btn-outline-light btn-sm me-3 d-none" type="button">Iniciar sesión con Seguridad</button>
         <button id="btnLogout" class="btn btn-outline-light btn-sm me-3 d-none" type="button">Cerrar sesión</button>
         <span id="apiStatus" class="badge rounded-pill text-bg-light">
           <span class="spinner-border spinner-border-sm me-1"></span>Verificando API…
@@ -61,32 +94,8 @@
     </div>
   </div>
 
-  <div class="modal fade" id="localLoginModal" tabindex="-1" aria-labelledby="localLoginTitle" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
-      <div class="modal-content">
-        <form id="localLoginForm">
-          <div class="modal-header">
-            <h5 class="modal-title" id="localLoginTitle">Acceso temporal de desarrollo</h5>
-            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
-          </div>
-          <div class="modal-body">
-            <div class="alert alert-warning">Solo funciona con el simulador local. No uses credenciales reales aquí.</div>
-            <div id="localLoginError" class="alert alert-danger d-none" role="alert"></div>
-            <label class="form-label" for="localLoginUser">Usuario</label>
-            <input class="form-control mb-3" id="localLoginUser" autocomplete="username" required value="medico">
-            <label class="form-label" for="localLoginPassword">Contraseña</label>
-            <input class="form-control" id="localLoginPassword" type="password" autocomplete="current-password" required value="123">
-          </div>
-          <div class="modal-footer">
-            <button class="btn btn-outline-secondary" type="button" data-bs-dismiss="modal">Cancelar</button>
-            <button class="btn btn-primary" type="submit">Iniciar sesión de prueba</button>
-          </div>
-        </form>
-      </div>
-    </div>
-  </div>
-
   <div class="toast-container position-fixed bottom-0 end-0 p-3" id="toasts"></div>
+  </div>
 
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
   <script src="js/config.js"></script>

@@ -3,6 +3,7 @@
   const API = window.ImgApi;
   const CFG = window.APP_CONFIG;
   const app = document.getElementById("app");
+  let sesionActiva = false;
   const puedeCrearSolicitudDePrueba = CFG.MODO_DESARROLLO &&
     ["localhost", "127.0.0.1"].includes(window.location.hostname);
   const botonNuevaSolicitud = puedeCrearSolicitudDePrueba
@@ -177,37 +178,54 @@
   async function actualizarSesion() {
     const tokenLocal = CFG.TOKEN_LOCAL_HABILITADO && CFG.MODO_DESARROLLO &&
       ["localhost", "127.0.0.1"].includes(window.location.hostname);
-    if (!CFG.SSO_HABILITADO && !tokenLocal) return;
-    const login = document.getElementById("btnLogin");
-    const loginLocal = document.getElementById("btnLoginLocal");
+    const loginScreen = document.getElementById("loginScreen");
+    const appShell = document.getElementById("appShell");
+    const localForm = document.getElementById("localLoginForm");
+    const ssoPanel = document.getElementById("ssoLoginPanel");
+    const loginStatus = document.getElementById("loginStatus");
     const logout = document.getElementById("btnLogout");
     const usuario = document.getElementById("usuarioSesion");
-    if (CFG.SSO_HABILITADO) {
-      login.classList.remove("d-none");
-      login.onclick = API.login;
-    } else {
-      loginLocal.classList.remove("d-none");
-      loginLocal.onclick = () => bootstrap.Modal.getOrCreateInstance(document.getElementById("localLoginModal")).show();
+
+    localForm.classList.toggle("d-none", !tokenLocal);
+    ssoPanel.classList.toggle("d-none", !CFG.SSO_HABILITADO);
+    document.getElementById("btnSsoLogin").onclick = API.login;
+
+    if (!CFG.SSO_HABILITADO && !tokenLocal) {
+      sesionActiva = true;
+      loginScreen.classList.add("d-none");
+      appShell.classList.remove("d-none");
+      return true;
     }
+
     try {
       const sesion = await API.authStatus();
+      if (!sesion?.autenticado) throw new API.ApiError(401, "Inicia sesión para continuar.");
       usuario.textContent = sesion.usuario || "Sesión activa";
       usuario.classList.remove("d-none");
       logout.classList.remove("d-none");
       logout.onclick = tokenLocal && !CFG.SSO_HABILITADO
         ? () => { API.logoutLocal(); window.location.reload(); }
         : API.logout;
-      login.classList.add("d-none");
-      loginLocal.classList.add("d-none");
+      loginStatus.classList.add("d-none");
+      loginScreen.classList.add("d-none");
+      appShell.classList.remove("d-none");
+      sesionActiva = true;
+      return true;
     } catch (error) {
-      if (error.status === 401) {
-        login.textContent = "Iniciar sesión con Seguridad";
-        return;
+      sesionActiva = false;
+      appShell.classList.add("d-none");
+      loginScreen.classList.remove("d-none");
+      usuario.classList.add("d-none");
+      logout.classList.add("d-none");
+      if (error.status !== 401) {
+        loginStatus.textContent = CFG.SSO_HABILITADO
+          ? `No se pudo verificar tu sesión. ${error.message}`
+          : `No se pudo contactar la API local. ${error.message}`;
+        loginStatus.classList.remove("d-none");
+      } else {
+        loginStatus.classList.add("d-none");
       }
-      if (CFG.SSO_HABILITADO) {
-        login.textContent = "No se pudo consultar la sesión";
-        login.title = error.message;
-      }
+      return false;
     }
   }
 
@@ -227,8 +245,7 @@
           document.getElementById("localLoginUser").value.trim(),
           document.getElementById("localLoginPassword").value
         );
-        bootstrap.Modal.getOrCreateInstance(document.getElementById("localLoginModal")).hide();
-        await actualizarSesion();
+        if (!await actualizarSesion()) throw new Error("No se pudo validar la sesión local.");
         await verificarApi();
         router();
       } catch (e) {
@@ -250,6 +267,7 @@
   }
 
   function router() {
+    if (!sesionActiva) return;
     const partes = (location.hash || "#/solicitudes").replace(/^#\/?/, "").split("/");
     const vista = partes[0] || "solicitudes";
     marcarNav(vista);
@@ -983,9 +1001,14 @@
   }
 
   // ------------------------------------------------------------------ inicio
-  window.addEventListener("hashchange", router);
+  window.addEventListener("hashchange", () => {
+    if (sesionActiva) router();
+  });
   configurarLoginLocal();
-  actualizarSesion();
-  verificarApi();
-  router();
+  (async () => {
+    if (await actualizarSesion()) {
+      await verificarApi();
+      router();
+    }
+  })();
 })();

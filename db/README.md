@@ -2,6 +2,50 @@
 
 La base se llama `hsp_imagenologia`. El archivo `schema.sql` crea las tablas y relaciones del módulo. Los archivos DICOM no se almacenan aquí: solo se guardan el Study Instance UID y referencias del PACS.
 
+## Levantar PostgreSQL con Docker
+
+Se puede ejecutar la base local en Docker para que el equipo comparta el mismo esquema sin instalar PostgreSQL. Cada integrante conserva su propia base y su propio archivo `.env`.
+
+Desde la raíz del repositorio, en PowerShell:
+
+```powershell
+Copy-Item .env.example .env
+notepad .env
+```
+
+Cambia `POSTGRES_PASSWORD` por una contraseña local y guarda el archivo. Después:
+
+```powershell
+docker compose up -d db
+docker compose ps
+docker compose logs db
+```
+
+Compose crea `hsp_imagenologia`, carga `schema.sql` y los dos seeds de prueba, y guarda los datos en el volumen persistente `imagenologia_pgdata`. Los scripts de inicialización se ejecutan solo la primera vez que se crea ese volumen.
+
+Para que la API .NET que corre en Windows se conecte al contenedor:
+
+```powershell
+dotnet user-secrets set "ConnectionStrings:HspImagenologia" "Host=localhost;Port=5437;Database=hsp_imagenologia;Username=postgres;Password=TU_CLAVE_LOCAL" --project TAIH_Imagenologia.Api
+```
+
+En pgAdmin crea una conexión con **Host** `localhost`, **Port** `5437`, **Maintenance database** `hsp_imagenologia`, **Username** `postgres` y la misma contraseña guardada en `.env`.
+
+Apagar y volver a iniciar, conservando los datos:
+
+```powershell
+docker compose down
+docker compose up -d db
+```
+
+El puerto está publicado solo en `127.0.0.1` para no exponer PostgreSQL a la red. No ejecutes `docker compose down -v` para apagar el servicio: `-v` borra el volumen con todos sus datos.
+
+### Comunicación con otros módulos
+
+Cada módulo debe conservar su base de datos y consumir los endpoints HTTP de Imagenología con su token de servicio. No compartan ni conecten directamente las bases entre módulos: eso acopla sus esquemas y evita que cada módulo controle sus propios datos.
+
+Si después se ejecutan varios contenedores dentro de **este mismo Compose**, el host de PostgreSQL será `db` y el puerto interno `5432`. Una computadora distinta no puede usar el nombre `db`; para comunicación entre equipos los módulos usan la URL de la API, no la URL de PostgreSQL.
+
 ## Crear y cargar en pgAdmin
 
 1. En pgAdmin, conecta al servidor PostgreSQL.
