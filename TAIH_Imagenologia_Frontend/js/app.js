@@ -4,6 +4,7 @@
   const CFG = window.APP_CONFIG;
   const app = document.getElementById("app");
   let sesionActiva = false;
+  let puedeGestionarEquipos = false;
   const puedeCrearSolicitudDePrueba = CFG.MODO_DESARROLLO &&
     ["localhost", "127.0.0.1"].includes(window.location.hostname);
   const botonNuevaSolicitud = puedeCrearSolicitudDePrueba
@@ -180,13 +181,15 @@
       ["localhost", "127.0.0.1"].includes(window.location.hostname);
     const loginScreen = document.getElementById("loginScreen");
     const appShell = document.getElementById("appShell");
-    const localForm = document.getElementById("localLoginForm");
+    const tokenPanel = document.getElementById("tokenLoginPanel");
+    const devPanel = document.getElementById("devLoginPanel");
     const ssoPanel = document.getElementById("ssoLoginPanel");
     const loginStatus = document.getElementById("loginStatus");
     const logout = document.getElementById("btnLogout");
     const usuario = document.getElementById("usuarioSesion");
 
-    localForm.classList.toggle("d-none", !tokenLocal);
+    tokenPanel.classList.toggle("d-none", CFG.SSO_HABILITADO && !CFG.MODO_DESARROLLO);
+    devPanel.classList.toggle("d-none", !tokenLocal);
     ssoPanel.classList.toggle("d-none", !CFG.SSO_HABILITADO);
     document.getElementById("btnSsoLogin").onclick = API.login;
 
@@ -200,6 +203,8 @@
     try {
       const sesion = await API.authStatus();
       if (!sesion?.autenticado) throw new API.ApiError(401, "Inicia sesión para continuar.");
+      puedeGestionarEquipos = (sesion.roles || []).some((rol) =>
+        rol === "IMG_ADMIN" || rol === "IMG_PERSONAL_IMAGENOLOGIA");
       usuario.textContent = sesion.usuario || "Sesión activa";
       usuario.classList.remove("d-none");
       logout.classList.remove("d-none");
@@ -213,6 +218,7 @@
       return true;
     } catch (error) {
       sesionActiva = false;
+      puedeGestionarEquipos = false;
       appShell.classList.add("d-none");
       loginScreen.classList.remove("d-none");
       usuario.classList.add("d-none");
@@ -233,27 +239,34 @@
     if (!(CFG.TOKEN_LOCAL_HABILITADO && CFG.MODO_DESARROLLO &&
       ["localhost", "127.0.0.1"].includes(window.location.hostname))) return;
 
-    const form = document.getElementById("localLoginForm");
-    const error = document.getElementById("localLoginError");
-    const boton = form.querySelector('button[type="submit"]');
-    form.addEventListener("submit", async (event) => {
-      event.preventDefault();
+    const tokenForm = document.getElementById("tokenLoginForm");
+    const error = document.getElementById("loginError");
+    const conectar = async (boton, iniciar) => {
       error.classList.add("d-none");
       boton.disabled = true;
       try {
-        await API.loginLocal(
-          document.getElementById("localLoginUser").value.trim(),
-          document.getElementById("localLoginPassword").value
-        );
-        if (!await actualizarSesion()) throw new Error("No se pudo validar la sesión local.");
+        await iniciar();
+        if (!await actualizarSesion()) throw new Error("El token no es válido o no tiene acceso al módulo de Imagenología.");
+        tokenForm.reset();
         await verificarApi();
         router();
       } catch (e) {
+        API.logoutLocal();
         error.textContent = e.message;
         error.classList.remove("d-none");
       } finally {
         boton.disabled = false;
       }
+    };
+
+    tokenForm.addEventListener("submit", (event) => {
+      event.preventDefault();
+      conectar(tokenForm.querySelector('button[type="submit"]'), () =>
+        API.usarToken(document.getElementById("loginToken").value));
+    });
+
+    document.querySelectorAll("[data-dev-role]").forEach((boton) => {
+      boton.addEventListener("click", () => conectar(boton, () => API.loginDesarrollo(boton.dataset.devRole)));
     });
   }
 
@@ -860,11 +873,15 @@
           <h1 class="h3 mb-1">Mantenimiento de equipos</h1>
           <p class="text-muted mb-0">Mientras un equipo está en mantenimiento no se puede agendar.</p>
         </div>
-        <button class="btn btn-primary" id="btnProgMant" disabled><i class="bi bi-plus-lg me-1"></i>Programar mantenimiento</button>
+        <div class="d-flex flex-wrap gap-2">
+          ${puedeGestionarEquipos ? '<button class="btn btn-outline-primary" id="btnNuevoEquipo"><i class="bi bi-plus-lg me-1"></i>Registrar equipo</button>' : ""}
+          <button class="btn btn-primary" id="btnProgMant" disabled><i class="bi bi-wrench-adjustable me-1"></i>Programar mantenimiento</button>
+        </div>
       </div>
       <div class="card mb-4"><div class="card-body">
         <label class="form-label" for="mEquipo">Equipo</label>
-        <select id="mEquipo" class="form-select"><option>Cargando equipos…</option></select>
+        <div class="d-flex gap-2"><select id="mEquipo" class="form-select"><option>Cargando equipos…</option></select>
+        ${puedeGestionarEquipos ? '<button class="btn btn-outline-secondary text-nowrap" id="btnEditarEquipo" type="button" disabled><i class="bi bi-pencil me-1"></i>Editar</button>' : ""}</div>
       </div></div>
       <div id="mAlert"></div>
       <div class="card">
@@ -874,6 +891,7 @@
 
     const select = document.getElementById("mEquipo");
     const btnProg = document.getElementById("btnProgMant");
+    const btnEditar = document.getElementById("btnEditarEquipo");
     let equipos = [];
     try {
       // La API exige ?modalidad=, así que se consultan las modalidades del catálogo y se juntan.
@@ -901,6 +919,7 @@
     const cargar = async () => {
       const equipoId = select.value;
       btnProg.disabled = !equipoId;
+      if (btnEditar) btnEditar.disabled = !equipoId;
       if (!equipoId) return;
       store.guardar("img_equipo_mant", equipoId);
       const cont = document.getElementById("mLista");
@@ -951,7 +970,37 @@
 
     select.onchange = cargar;
     btnProg.onclick = () => abrirProgramarMantenimiento(select.value, select.selectedOptions[0]?.text, cargar);
+    const btnNuevo = document.getElementById("btnNuevoEquipo");
+    if (btnNuevo) btnNuevo.onclick = () => abrirGestionEquipo(null, async () => { store.guardar("img_equipo_mant", null); await vistaMantenimientos(); });
+    if (btnEditar) btnEditar.onclick = () => {
+      const equipo = equipos.find((e) => e.id === select.value);
+      if (equipo) abrirGestionEquipo(equipo, () => vistaMantenimientos());
+    };
     cargar();
+  }
+
+  async function abrirGestionEquipo(equipo, alTerminar) {
+    let modalidades;
+    try { modalidades = (await API.modalidadesEquipo()).data || []; }
+    catch (e) { toast(e.message, "danger"); return; }
+    const a = equipo?.attributes || {};
+    abrirModal({
+      titulo: equipo ? "Editar equipo" : "Registrar equipo",
+      textoBoton: equipo ? "Guardar cambios" : "Registrar equipo",
+      cuerpo: `<form class="row g-3">
+        <div class="col-md-6"><label class="form-label" for="eqCodigo">Código</label><input id="eqCodigo" class="form-control" maxlength="40" required value="${esc(a.codigo || "")}" placeholder="RX-01"></div>
+        <div class="col-md-6"><label class="form-label" for="eqNombre">Nombre</label><input id="eqNombre" class="form-control" maxlength="120" required value="${esc(a.nombre || "")}" placeholder="Rayos X fijo"></div>
+        <div class="col-md-6"><label class="form-label" for="eqModalidad">Modalidad</label><select id="eqModalidad" class="form-select" required>${modalidades.map((m) => `<option value="${esc(m.attributes.codigo)}" ${a.modalidad === m.attributes.codigo ? "selected" : ""}>${esc(m.attributes.nombre)} (${esc(m.attributes.codigo)})</option>`).join("")}</select></div>
+        <div class="col-md-6"><label class="form-label" for="eqSala">Sala</label><input id="eqSala" class="form-control" maxlength="80" value="${esc(a.sala || "")}" placeholder="Sala 2"></div>
+        <div class="col-12"><label class="form-label" for="eqEstado">Estado</label><select id="eqEstado" class="form-select"><option value="operativo" ${!a.estado || a.estado === "operativo" ? "selected" : ""}>Operativo</option><option value="mantenimiento" ${a.estado === "mantenimiento" ? "selected" : ""}>En mantenimiento</option><option value="fuera_servicio" ${a.estado === "fuera_servicio" ? "selected" : ""}>Fuera de servicio</option><option value="inactivo" ${a.estado === "inactivo" ? "selected" : ""}>Inactivo</option></select></div>
+      </form>`,
+      alGuardar: async (el) => {
+        const attrs = { codigo: el.querySelector("#eqCodigo").value.trim(), nombre: el.querySelector("#eqNombre").value.trim(), modalidad: el.querySelector("#eqModalidad").value, sala: el.querySelector("#eqSala").value.trim() || null, estado: el.querySelector("#eqEstado").value };
+        if (equipo) await API.actualizarEquipo(equipo.id, attrs); else await API.crearEquipo(attrs);
+        toast(equipo ? "Equipo actualizado." : "Equipo registrado.");
+        await alTerminar();
+      }
+    });
   }
 
   function abrirProgramarMantenimiento(equipoId, nombreEquipo, alTerminar) {

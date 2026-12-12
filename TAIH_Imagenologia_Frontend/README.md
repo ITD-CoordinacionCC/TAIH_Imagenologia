@@ -2,7 +2,18 @@
 
 Interfaz estática (HTML, Bootstrap 5 y JavaScript) para atender las solicitudes guardadas por la API. No se conecta directamente a PostgreSQL y no almacena las imágenes médicas.
 
-## Ejecutar localmente
+## Ejecutar con Docker (recomendado)
+
+Desde la raíz del repositorio:
+
+```powershell
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+docker compose up --build -d db api nginx
+```
+
+Abre [http://localhost:5027](http://localhost:5027). Nginx sirve esta interfaz y reenvía las llamadas a la API bajo el mismo origen. No necesitas ejecutar Python.
+
+## Ejecutar por separado
 
 1. Configura la cadena de PostgreSQL con User Secrets y arranca la API desde la raíz del repositorio:
 
@@ -22,7 +33,7 @@ Interfaz estática (HTML, Bootstrap 5 y JavaScript) para atender las solicitudes
 
 3. Abre [http://localhost:5500](http://localhost:5500). No abras `index.html` con doble clic: el navegador necesita un servidor para llamar a la API.
 
-En localhost, `js/config.js` usa la API `http://localhost:5027` y muestra la entrada al simulador local. Fuera de localhost usa el mismo origen del frontend; el despliegue debe publicar frontend y API detrás del mismo proxy HTTPS para que funcione el SSO BFF.
+Cuando el frontend se sirve en el puerto 5500, `js/config.js` usa la API `http://localhost:5027`. En Docker y en despliegue usa el mismo origen del frontend; el despliegue debe publicar frontend y API detrás del mismo proxy HTTPS para que funcione el SSO BFF. Los botones de prueba locales no requieren el simulador de Seguridad.
 
 ## Flujos disponibles
 

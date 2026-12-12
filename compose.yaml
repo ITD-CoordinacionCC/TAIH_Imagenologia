@@ -19,6 +19,83 @@ services:
       timeout: 5s
       retries: 10
       start_period: 10s
+    networks:
+      - imagenologia
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Development}
+      ASPNETCORE_URLS: http://+:8080
+      ConnectionStrings__HspImagenologia: "Host=db;Port=5432;Database=${POSTGRES_DB:-hsp_imagenologia};Username=${POSTGRES_USER:-postgres};Password=${POSTGRES_PASSWORD}"
+      Seguridad__AutenticacionHabilitada: ${SEGURIDAD_AUTENTICACION_HABILITADA:-true}
+      Seguridad__SsoHabilitado: ${SEGURIDAD_SSO_HABILITADO:-false}
+      Seguridad__Url: ${SEGURIDAD_URL:-http://seguridad-local:5089}
+      Seguridad__ClientId: ${SEGURIDAD_CLIENT_ID:-}
+      Seguridad__ClientSecret: ${SEGURIDAD_CLIENT_SECRET:-}
+      Frontend__Url: ${FRONTEND_URL:-http://localhost:5027}
+      Api__PublicUrl: ${API_PUBLIC_URL:-http://localhost:5027}
+      ForwardedHeaders__KnownProxies__0: ${NGINX_PROXY_IP:-172.30.0.254}
+      DataProtection__KeysPath: /app/keys
+    volumes:
+      - imagenologia_dpkeys:/app/keys
+    depends_on:
+      db:
+        condition: service_healthy
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    mem_limit: 512m
+    networks:
+      - imagenologia
+
+  nginx:
+    build:
+      context: .
+      dockerfile: nginx/Dockerfile
+    image: taih_imagenologia-frontend:latest
+    restart: unless-stopped
+    ports:
+      - "${IMAGENOLOGIA_BIND_ADDRESS:-127.0.0.1}:${IMAGENOLOGIA_PORT:-5027}:80"
+    depends_on:
+      - api
+    networks:
+      imagenologia:
+        ipv4_address: ${NGINX_PROXY_IP:-172.30.0.254}
+
+  seguridad-local:
+    image: node:22-alpine
+    profiles:
+      - desarrollo
+    user: node
+    read_only: true
+    working_dir: /app
+    command: ["node", "seguridad-local.js"]
+    environment:
+      SEGURIDAD_LOCAL_HOST: 0.0.0.0
+    volumes:
+      - ./tools/seguridad-local.js:/app/seguridad-local.js:ro
+    ports:
+      - "127.0.0.1:5089:5089"
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    tmpfs:
+      - /tmp
+    networks:
+      - imagenologia
 
 volumes:
   imagenologia_pgdata:
+  imagenologia_dpkeys:
+
+networks:
+  imagenologia:
+    ipam:
+      config:
+        - subnet: ${IMAGENOLOGIA_DOCKER_SUBNET:-172.30.0.0/24}

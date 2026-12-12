@@ -4,13 +4,13 @@ const http = require("node:http");
 const crypto = require("node:crypto");
 
 const PORT = 5089;
+const HOST = process.env.SEGURIDAD_LOCAL_HOST || "127.0.0.1";
 const ISSUER = "hospital-seguridad";
 const AUDIENCE = "hospital-api";
-const USER = process.env.SEGURIDAD_LOCAL_USUARIO || "medico";
-const PASSWORD = process.env.SEGURIDAD_LOCAL_PASSWORD || "123";
+const USER = "desarrollo-imagenologia";
 const SUBJECT = "11111111-2222-4333-8444-555555555555";
 const PERSONAL = "9af798d6-3db6-495a-8b37-c46a072e229a";
-const ROLE = "IMG_PERSONAL_IMAGENOLOGIA";
+const ROLES_PRUEBA = new Set(["IMG_PERSONAL_IMAGENOLOGIA", "IMG_MEDICO_SOLICITANTE", "IMG_ADMIN"]);
 const KID = crypto.randomUUID();
 
 const { privateKey, publicKey } = crypto.generateKeyPairSync("rsa", {
@@ -23,7 +23,7 @@ function base64url(value) {
   return Buffer.from(value).toString("base64url");
 }
 
-function makeToken() {
+function makeToken(role) {
   const now = Math.floor(Date.now() / 1000);
   const header = base64url(JSON.stringify({ alg: "RS256", typ: "JWT", kid: KID }));
   const payload = base64url(JSON.stringify({
@@ -32,7 +32,7 @@ function makeToken() {
     sub: SUBJECT,
     personalUuid: PERSONAL,
     preferred_username: USER,
-    rol: [ROLE],
+    rol: [role],
     modulo: ["IMG"],
     jti: crypto.randomUUID(),
     nbf: now - 5,
@@ -91,41 +91,30 @@ const server = http.createServer((request, response) => {
     });
   }
 
-  if (request.method === "POST" && url.pathname === "/api/auth/login") {
-    let body = "";
-    request.on("data", chunk => {
-      body += chunk;
-      if (body.length > 16_384) request.destroy();
-    });
-    request.on("end", () => {
-      let credentials;
-      try { credentials = JSON.parse(body); } catch {
-        return sendJson(response, 400, { error: "JSON inválido" });
-      }
-      if (credentials.nombreUsuario !== USER || credentials.password !== PASSWORD)
-        return sendJson(response, 401, { error: "Credenciales inválidas" });
-
-      return sendJson(response, 200, {
-        data: {
-          type: "token",
-          attributes: {
-            accessToken: makeToken(),
-            tokenType: "Bearer",
-            expiresIn: 3600,
-            modulos: [{ modulo: "IMG", rol: ROLE }]
-          }
+  // Emite un JWT de demostración sin credenciales. El simulador solo corre en el perfil local de desarrollo.
+  if (request.method === "POST" && url.pathname === "/api/auth/token-prueba") {
+    const role = url.searchParams.get("rol");
+    if (!ROLES_PRUEBA.has(role))
+      return sendJson(response, 400, { error: "Rol de prueba no válido." });
+    return sendJson(response, 200, {
+      data: {
+        type: "token",
+        attributes: {
+          accessToken: makeToken(role),
+          tokenType: "Bearer",
+          expiresIn: 3600,
+          modulos: [{ modulo: "IMG", rol }]
         }
-      });
+      }
     });
-    return;
   }
 
   return sendJson(response, 404, { error: "Ruta no encontrada" });
 });
 
-server.listen(PORT, "127.0.0.1", () => {
-  console.log(`Simulador local de Seguridad: http://127.0.0.1:${PORT}`);
-  console.log(`Usuario de prueba: ${USER}`);
+server.listen(PORT, HOST, () => {
+  console.log(`Simulador local de Seguridad: http://${HOST}:${PORT}`);
+  console.log("Acceso de prueba disponible por rol, sin contraseña.");
   console.log("La llave se genera en memoria; reinicia Imagenología si reinicias este simulador.");
   console.log("SOLO DESARROLLO LOCAL. No usar para compartir o producción.");
 });

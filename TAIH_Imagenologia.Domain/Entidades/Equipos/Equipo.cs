@@ -10,4 +10,18 @@ public sealed class Equipo
     public string Estado { get; private set; } = string.Empty;
 
     private Equipo() { }
+
+    public Equipo(string codigo, string nombre, long modalidadId, string? sala, string estado)
+    {
+        Actualizar(codigo, nombre, modalidadId, sala, estado);
+    }
+
+    public void Actualizar(string codigo, string nombre, long modalidadId, string? sala, string estado)
+    {
+        Codigo = codigo;
+        Nombre = nombre;
+        ModalidadId = modalidadId;
+        Sala = sala;
+        Estado = estado;
+    }
 }

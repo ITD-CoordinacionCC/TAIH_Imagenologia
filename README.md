@@ -46,6 +46,21 @@ La base se crea dentro de Docker y conserva sus datos en un volumen local. Cada 
 
 La API usa Npgsql y ofrece `GET /api/health/database` para comprobar la conexión.
 
+## Dockerizar frontend, API y PostgreSQL
+
+El Compose construye la API y una imagen Nginx que sirve el frontend estático y envía las rutas de API y SSO a .NET sin reescribirlas. Así el frontend y la API comparten origen; ya no hace falta ejecutar Python para probar la interfaz. El despliegue mantiene una sola réplica de API porque el almacén actual de tickets OIDC es en memoria; el volumen `imagenologia_dpkeys` conserva las llaves de las cookies entre reinicios.
+
+```powershell
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+docker compose up --build -d db api nginx
+```
+
+Abre [http://localhost:5027](http://localhost:5027). El contenedor `nginx` sirve el frontend y publica la API bajo ese mismo origen. Los accesos sintéticos por rol funcionan cuando la API está en `Development`; el simulador de Seguridad es opcional y solo se necesita para probar manualmente la validación de JWT locales.
+
+Para integración real, configura `SEGURIDAD_URL`, activa SSO y coloca el secreto en el `.env` local o en un gestor de secretos. En producción establece `ASPNETCORE_ENVIRONMENT=Production`, configura `FRONTEND_URL` y `API_PUBLIC_URL` con el mismo origen HTTPS, y publica Nginx detrás de una entrada TLS confiable. No expongas el puerto HTTP directamente a la red.
+
+No escales `api` a varias réplicas hasta cambiar `InMemoryOidcTicketStore` por almacenamiento compartido. Las rutas HTTP actuales se mantienen en sus controladores.
+
 ## Seguridad e integración con SEG
 
 La API valida tokens RS256 de SEG usando Discovery/JWKS (`iss=hospital-seguridad`, `aud=hospital-api`) y aplica roles IMG. También integra `TAIH.Seguridad.SecurityLibrary` como submódulo para límites de peticiones, cabeceras, tamaño/tiempo de solicitudes, filtro de red y CORS. Las rutas clínicas requieren token; sin token responden `401`, y con token sin rol responden `403`.
@@ -54,7 +69,7 @@ La dependencia está fijada por submódulo. Después de `git pull`, ejecuta `git
 
 ### Prueba local de token (simulador de desarrollo)
 
-Mientras Seguridad no publique su ambiente en red, pueden probar el validador con `tools/seguridad-local.js`. El simulador solo escucha en `127.0.0.1:5089`, emite tokens RS256 y no requiere registrar una aplicación web ni configurar `client_id` o `client_secret`. Credenciales locales: `medico` / `123`. No representa a SEG y nunca se debe exponer ni usar en producción.
+Mientras Seguridad no publique su ambiente en red, pueden probar el validador con `tools/seguridad-local.js`. El simulador emite tokens RS256 y no requiere registrar una aplicación web ni configurar `client_id` o `client_secret`. En Docker se publica solo en `127.0.0.1:5089`; no representa a SEG y nunca se debe exponer ni usar en producción.
 
 Abre una terminal en la raíz del repositorio y déjala corriendo:
 
@@ -72,20 +87,13 @@ dotnet run --project TAIH_Imagenologia.Api --launch-profile http --urls http://l
 
 `appsettings.Development.json` permite solicitudes ficticias desde el formulario local. Esa excepción solo se aplica con `ASPNETCORE_ENVIRONMENT=Development`; en otros ambientes los módulos deben autenticarse como `SERVICIO` y el claim `modulo` debe coincidir con `moduloOrigen` (`HOS`, `QX`, `URG` o `CE`). Las consultas externas por folio solo devuelven solicitudes de ese módulo.
 
-En Postman envía primero `POST http://127.0.0.1:5089/api/auth/login`, `Content-Type: application/json`, con este body:
-
-```json
-{
-  "nombreUsuario": "medico",
-  "password": "123"
-}
-```
+En Postman solicita un token local con `POST http://127.0.0.1:5089/api/auth/token-prueba?rol=IMG_PERSONAL_IMAGENOLOGIA`.
 
 Copia `data.attributes.accessToken`. Luego envía `GET http://localhost:5027/api/catalogo/estudios` con **Authorization → Bearer Token**. Debe responder `200`; sin token debe responder `401`. La base de datos de Imagenología debe estar disponible para consultar el catálogo.
 
 El simulador crea una llave nueva cada vez que se inicia. Si lo reinicias, reinicia también la API para que vuelva a cargar el JWKS. No compartas el token.
 
-La interfaz también puede iniciar sesión localmente con el simulador desde **Entrar (prueba local)**. El token se guarda solo en memoria JavaScript; al recargar la página hay que volver a iniciar sesión. Esta opción solo aparece en `localhost` o `127.0.0.1` y con `MODO_DESARROLLO` habilitado.
+Como en Urgencias, la interfaz ofrece el botón SSO cuando está configurado, un campo para pegar un token JWT y accesos de prueba separados por rol durante el desarrollo local. Se retiró el acceso con el usuario y contraseña de prueba anterior. Los botones de desarrollo usan identidades sintéticas aceptadas exclusivamente cuando la API corre en `Development`; no requieren el simulador ni Seguridad. La interfaz guarda el token solo en memoria JavaScript y pide entrar de nuevo al recargar.
 
 ### Activar SSO y llamadas a Expediente
 
@@ -125,7 +133,7 @@ Si la base `hsp_imagenologia` ya existía antes del checklist de atención al pa
 
 ## Interfaz web
 
-Sigue [las instrucciones del frontend](TAIH_Imagenologia_Frontend/README.md) para ejecutar la pantalla local en `http://localhost:5500` y conectarla a esta API.
+Sigue [las instrucciones del frontend](TAIH_Imagenologia_Frontend/README.md) para ejecutar toda la aplicación desde Docker en `http://localhost:5027` o, como alternativa, iniciar el frontend y la API por separado.
 
 ## Compilar
 

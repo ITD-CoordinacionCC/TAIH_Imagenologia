@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using TAIH_Imagenologia.Infraestructura;
 using TAIH_Imagenologia.Application;
 using Microsoft.AspNetCore.Authentication;
@@ -5,6 +6,7 @@ using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.IdentityModel.Tokens;
 using TAIH.Seguridad.SecurityLibrary;
@@ -18,6 +20,16 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddControllers();
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
+
+// Mantiene las cookies SSO válidas después de recrear el contenedor.
+var dataProtection = builder.Services.AddDataProtection()
+    .SetApplicationName("TAIH-Imagenologia");
+var dataProtectionKeysPath = builder.Configuration["DataProtection:KeysPath"];
+if (!string.IsNullOrWhiteSpace(dataProtectionKeysPath))
+{
+    Directory.CreateDirectory(dataProtectionKeysPath);
+    dataProtection.PersistKeysToFileSystem(new DirectoryInfo(dataProtectionKeysPath));
+}
 
 // Origins configurables por ambiente; la librería compartida aplica el CORS.
 var seguridadHabilitada = builder.Configuration.GetValue<bool>("Seguridad:AutenticacionHabilitada");
@@ -80,6 +92,13 @@ if (ssoHabilitado)
 
 builder.Services.AddTaihProteccion(builder.Configuration);
 
+var usuariosDesarrollo = new Dictionary<string, (string Sub, string Nombre, string PersonalUuid)>(StringComparer.Ordinal)
+{
+    ["IMG_PERSONAL_IMAGENOLOGIA"] = ("dev-personal-img", "Personal de Imagenología (prueba)", "9af798d6-3db6-495a-8b37-c46a072e229a"),
+    ["IMG_MEDICO_SOLICITANTE"] = ("dev-medico-img", "Médico solicitante (prueba)", "9af798d6-3db6-495a-8b37-c46a072e229a"),
+    ["IMG_ADMIN"] = ("dev-admin-img", "Administrador de Imagenología (prueba)", "9af798d6-3db6-495a-8b37-c46a072e229a")
+};
+
 var authentication = builder.Services.AddAuthentication(options =>
     {
         options.DefaultScheme = "ImagenologiaAuth";
@@ -107,6 +126,38 @@ var authentication = builder.Services.AddAuthentication(options =>
         options.TokenValidationParameters.ClockSkew = TimeSpan.FromSeconds(30);
         options.Events = new JwtBearerEvents
         {
+            OnMessageReceived = context =>
+            {
+                const string prefijo = "Bearer img-dev:";
+                var authorization = context.Request.Headers.Authorization.ToString();
+                if (!builder.Environment.IsDevelopment() ||
+                    !authorization.StartsWith(prefijo, StringComparison.Ordinal))
+                    return Task.CompletedTask;
+
+                var rol = authorization[prefijo.Length..];
+                if (!usuariosDesarrollo.TryGetValue(rol, out var usuario))
+                {
+                    context.Fail("El rol de prueba no está permitido.");
+                    return Task.CompletedTask;
+                }
+
+                var identidad = new ClaimsIdentity(
+                    [
+                        new Claim("sub", usuario.Sub),
+                        new Claim("preferred_username", usuario.Nombre),
+                        new Claim("personalUuid", usuario.PersonalUuid),
+                        new Claim("rol", rol),
+                        new Claim("modulo", "IMG"),
+                        new Claim("jti", $"dev-{Guid.NewGuid():N}")
+                    ],
+                    JwtBearerDefaults.AuthenticationScheme,
+                    "preferred_username",
+                    "rol");
+
+                context.Principal = new ClaimsPrincipal(identidad);
+                context.Success();
+                return Task.CompletedTask;
+            },
             OnTokenValidated = context =>
             {
                 var principal = context.Principal;

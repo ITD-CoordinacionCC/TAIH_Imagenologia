@@ -31,6 +31,7 @@ public static class DependencyInjection
             AtencionPacienteRepository>();
         services.AddScoped<TAIH_Imagenologia.Application.Equipos.IMantenimientoEquipoRepository,
             MantenimientoEquipoRepository>();
+        services.AddScoped<TAIH_Imagenologia.Application.Equipos.IEquipoRepository, EquipoRepository>();
         services.AddScoped<IDatabaseHealthRepository, DatabaseHealthRepository>();
         services.AddHttpClient("ExpedienteDocumentos", client => client.Timeout = TimeSpan.FromSeconds(12));
         services.AddHttpClient("SeguridadToken", client => client.Timeout = TimeSpan.FromSeconds(12));

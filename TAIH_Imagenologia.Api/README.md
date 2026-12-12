@@ -16,6 +16,14 @@ El parámetro `modalidad` es obligatorio y acepta códigos activos como `RX`, `U
 
 ## Mantenimiento de equipos
 
+La administración del catálogo de equipos está disponible para `IMG_ADMIN` y `IMG_PERSONAL_IMAGENOLOGIA` (política `ImgPersonal`). Los solicitantes pueden consultar equipos, pero no crearlos ni editarlos.
+
+- `GET /api/modalidades`: lista modalidades activas para el formulario administrativo.
+- `POST /api/equipos`: registra un equipo.
+- `PUT /api/equipos/{equipoId}`: edita código, nombre, modalidad, sala y estado.
+
+El alta y la edición usan `{ "data": { "type": "equipo", "attributes": { "codigo": "RX-01", "nombre": "Rayos X fijo", "modalidad": "RX", "sala": "Sala 2", "estado": "operativo" } } }`. El código es único. `GET /api/equipos?modalidad=...` conserva su contrato existente.
+
 ### Programar mantenimiento
 
 `POST /api/equipos/{equipoId}/mantenimientos`

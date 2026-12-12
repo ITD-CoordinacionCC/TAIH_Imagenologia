@@ -2,7 +2,6 @@
 // { data: { type, attributes } } que espera el backend.
 (function () {
   const BASE = window.APP_CONFIG.API_BASE_URL.replace(/\/$/, "");
-  const SEGURIDAD_BASE = window.APP_CONFIG.SEGURIDAD_BASE_URL.replace(/\/$/, "");
   let accessTokenEnMemoria = null;
 
   class ApiError extends Error {
@@ -58,27 +57,19 @@
   const doc = (type, attributes) => ({ data: { type, attributes } });
   const enc = encodeURIComponent;
 
-  async function loginLocal(nombreUsuario, password) {
-    let response;
-    try {
-      response = await fetch(`${SEGURIDAD_BASE}/api/auth/login`, {
-        method: "POST",
-        headers: { Accept: "application/json", "Content-Type": "application/json" },
-        body: JSON.stringify({ nombreUsuario, password })
-      });
-    } catch {
-      throw new ApiError(0, `No se pudo conectar con el simulador local (${SEGURIDAD_BASE}).`);
-    }
-    const data = await response.json().catch(() => null);
-    if (!response.ok) throw new ApiError(response.status, mensajeError(response.status, data));
-    accessTokenEnMemoria = data?.data?.attributes?.accessToken;
-    if (!accessTokenEnMemoria) throw new ApiError(500, "El simulador no devolvió un accessToken.");
+  function loginDesarrollo(rol) {
+    accessTokenEnMemoria = `img-dev:${rol}`;
+  }
+
+  function usarToken(token) {
+    accessTokenEnMemoria = token?.trim() || null;
   }
 
   window.ImgApi = {
     ApiError,
     authStatus: () => request("GET", "/auth/me"),
-    loginLocal,
+    loginDesarrollo,
+    usarToken,
     logoutLocal: () => { accessTokenEnMemoria = null; },
     login: () => { window.location.href = BASE + "/auth/login"; },
     logout: () => { window.location.href = BASE + "/auth/logout"; },
@@ -122,6 +113,9 @@
       if (incluirNoOperativos) params.set("incluirNoOperativos", "true");
       return request("GET", `/api/equipos?${params.toString()}`);
     },
+    modalidadesEquipo: () => request("GET", "/api/modalidades"),
+    crearEquipo: (attrs) => request("POST", "/api/equipos", doc("equipo", attrs)),
+    actualizarEquipo: (equipoId, attrs) => request("PUT", `/api/equipos/${enc(equipoId)}`, doc("equipo", attrs)),
 
     mantenimientos: (equipoId) => request("GET", `/api/equipos/${enc(equipoId)}/mantenimientos`),
     crearMantenimiento: (equipoId, attrs) =>

@@ -1,0 +1,12 @@
+.git
+**/.git
+.env
+.env.*
+!.env.example
+**/bin
+**/obj
+**/TestResults
+TAIH_Imagenologia.Test
+db
+tools
+*.sln
