@@ -21,7 +21,7 @@ public sealed class CatalogosController(ISender sender) : ControllerBase
     }
 
     [HttpPost("equipos")]
-    [Authorize(Policy = ImgAuthorizationPolicies.Personal)]
+    [Authorize(Policy = ImgAuthorizationPolicies.Administrador)]
     [ProducesResponseType(StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
@@ -41,7 +41,7 @@ public sealed class CatalogosController(ISender sender) : ControllerBase
     }
 
     [HttpPut("equipos/{equipoId:long}")]
-    [Authorize(Policy = ImgAuthorizationPolicies.Personal)]
+    [Authorize(Policy = ImgAuthorizationPolicies.Administrador)]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]

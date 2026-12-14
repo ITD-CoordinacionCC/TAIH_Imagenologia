@@ -32,28 +32,29 @@
           </div>
         </div>
 
-        <section id="tokenLoginPanel" class="card login-auth-card mb-3 d-none">
-          <div class="card-body">
-            <h2 class="h5 card-title">Con el token de Seguridad Informática</h2>
-            <form id="tokenLoginForm">
-              <div class="mb-3">
-                <label class="form-label" for="loginToken">Token (JWT)</label>
-                <textarea class="form-control font-monospace" id="loginToken" rows="4" autocomplete="off" spellcheck="false" maxlength="8192" required></textarea>
-              </div>
-              <button class="btn btn-primary" type="submit">Entrar</button>
-            </form>
-          </div>
-        </section>
-
         <section id="devLoginPanel" class="card login-dev-card d-none">
           <div class="card-body">
             <div class="login-dev-heading"><span class="login-dev-icon"><i class="bi bi-wrench-adjustable-circle"></i></span><h2 class="h5 card-title mb-0">Acceso de prueba</h2></div>
-            <p class="text-muted small mb-3">Disponible solo en Development. Elige un perfil para explorar el módulo.</p>
-            <div class="login-dev-actions">
-              <button type="button" class="btn btn-outline-secondary" data-dev-role="IMG_PERSONAL_IMAGENOLOGIA">Personal de Imagenología</button>
-              <button type="button" class="btn btn-outline-secondary" data-dev-role="IMG_MEDICO_SOLICITANTE">Médico solicitante</button>
-              <button type="button" class="btn btn-outline-secondary" data-dev-role="IMG_ADMIN">Administrador</button>
-            </div>
+            <p class="text-muted small mb-3">Disponible solo en Development. Elige cualquier nombre, contraseña y rol para explorar el módulo.</p>
+            <form id="devLoginForm" class="login-dev-form">
+              <div class="mb-3">
+                <label class="form-label" for="devLoginName">Nombre</label>
+                <input class="form-control" id="devLoginName" name="nombre" autocomplete="username" maxlength="100" required placeholder="Ej. Ana Ruiz">
+              </div>
+              <div class="mb-3">
+                <label class="form-label" for="devLoginPassword">Contraseña</label>
+                <input class="form-control" id="devLoginPassword" name="contrasena" type="password" autocomplete="current-password" required placeholder="Contraseña de prueba">
+              </div>
+              <div class="mb-3">
+                <label class="form-label" for="devLoginRole">Rol</label>
+                <select class="form-select" id="devLoginRole" name="rol" required>
+                  <option value="IMG_PERSONAL_IMAGENOLOGIA">Personal de Imagenología</option>
+                  <option value="IMG_ADMIN">Administrador</option>
+                </select>
+              </div>
+              <p class="text-muted small">El acceso es simulado: la contraseña no se valida ni se guarda.</p>
+              <button class="btn btn-primary w-100" type="submit">Entrar</button>
+            </form>
           </div>
         </section>
 
@@ -119,6 +120,6 @@
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
   <script src="js/config.js?v=5"></script>
   <script src="js/api.js?v=6"></script>
-  <script src="js/app.js?v=6"></script>
+  <script src="js/app.js?v=8"></script>
 </body>
 </html>

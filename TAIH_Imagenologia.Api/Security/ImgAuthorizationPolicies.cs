@@ -6,6 +6,7 @@ namespace TAIH_Imagenologia.Api.Security;
 public static class ImgAuthorizationPolicies
 {
     public const string Personal = "ImgPersonal";
+    public const string Administrador = "ImgAdministrador";
     public const string LecturaModulo = "ImgLecturaModulo";
     public const string CrearSolicitud = "ImgCrearSolicitud";
     public const string RolServicio = "SERVICIO";
@@ -17,6 +18,14 @@ public static class ImgAuthorizationPolicies
         .RequireAuthenticatedUser()
         .RequireAssertion(context => EsPersonalImagenologia(context.User))
         .Build();
+
+    public static AuthorizationPolicy CreateAdministradorPolicy() => new AuthorizationPolicyBuilder()
+        .RequireAuthenticatedUser()
+        .RequireAssertion(context => EsAdministradorImagenologia(context.User))
+        .Build();
+
+    public static bool EsAdministradorImagenologia(ClaimsPrincipal user) =>
+        TieneModuloImagenologia(user) && user.IsInRole("IMG_ADMIN");
 
     public static AuthorizationPolicy CreateModuloPolicy() => new AuthorizationPolicyBuilder()
         .RequireAuthenticatedUser()

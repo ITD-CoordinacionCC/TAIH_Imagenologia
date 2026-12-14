@@ -57,8 +57,8 @@
   const doc = (type, attributes) => ({ data: { type, attributes } });
   const enc = encodeURIComponent;
 
-  function loginDesarrollo(rol) {
-    accessTokenEnMemoria = `img-dev:${rol}`;
+  function loginDesarrollo(rol, nombre) {
+    accessTokenEnMemoria = `img-dev:${rol}:${encodeURIComponent(nombre.trim())}`;
   }
 
   function usarToken(token) {

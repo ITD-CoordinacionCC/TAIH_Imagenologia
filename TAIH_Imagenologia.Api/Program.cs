@@ -135,17 +135,23 @@ var authentication = builder.Services.AddAuthentication(options =>
                     !authorization.StartsWith(prefijo, StringComparison.Ordinal))
                     return Task.CompletedTask;
 
-                var rol = authorization[prefijo.Length..];
+                var datosAcceso = authorization[prefijo.Length..].Split(':', 2);
+                var rol = datosAcceso[0];
                 if (!usuariosDesarrollo.TryGetValue(rol, out var usuario))
                 {
                     context.Fail("El rol de prueba no está permitido.");
                     return Task.CompletedTask;
                 }
 
+                var nombre = datosAcceso.Length == 2
+                    ? Uri.UnescapeDataString(datosAcceso[1])
+                    : usuario.Nombre;
+                if (string.IsNullOrWhiteSpace(nombre)) nombre = usuario.Nombre;
+
                 var identidad = new ClaimsIdentity(
                     [
                         new Claim("sub", usuario.Sub),
-                        new Claim("preferred_username", usuario.Nombre),
+                        new Claim("preferred_username", nombre),
                         new Claim("personalUuid", usuario.PersonalUuid),
                         new Claim("rol", rol),
                         new Claim("modulo", "IMG"),
@@ -234,6 +240,7 @@ builder.Services.AddAuthorization(options =>
         .RequireAuthenticatedUser()
         .Build();
     options.AddPolicy(ImgAuthorizationPolicies.Personal, ImgAuthorizationPolicies.CreatePersonalPolicy());
+    options.AddPolicy(ImgAuthorizationPolicies.Administrador, ImgAuthorizationPolicies.CreateAdministradorPolicy());
     options.AddPolicy(ImgAuthorizationPolicies.LecturaModulo, ImgAuthorizationPolicies.CreateModuloPolicy());
     options.AddPolicy(ImgAuthorizationPolicies.CrearSolicitud, ImgAuthorizationPolicies.CreateModuloPolicy());
 });

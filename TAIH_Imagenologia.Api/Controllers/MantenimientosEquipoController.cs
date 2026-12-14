@@ -14,6 +14,7 @@ namespace TAIH_Imagenologia.Api.Controllers;
 public sealed class MantenimientosEquipoController(ISender sender) : ControllerBase
 {
     [HttpPost]
+    [Authorize(Policy = ImgAuthorizationPolicies.Administrador)]
     [ProducesResponseType(StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -77,6 +78,7 @@ public sealed class MantenimientosEquipoController(ISender sender) : ControllerB
     }
 
     [HttpPatch("{mantenimientoId:long}")]
+    [Authorize(Policy = ImgAuthorizationPolicies.Administrador)]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]

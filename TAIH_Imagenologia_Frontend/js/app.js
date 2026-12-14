@@ -4,7 +4,7 @@
   const CFG = window.APP_CONFIG;
   const app = document.getElementById("app");
   let sesionActiva = false;
-  let puedeGestionarEquipos = false;
+  let puedeAdministrarMantenimiento = false;
   const puedeCrearSolicitudDePrueba = CFG.MODO_DESARROLLO &&
     ["localhost", "127.0.0.1"].includes(window.location.hostname);
   const botonNuevaSolicitud = puedeCrearSolicitudDePrueba
@@ -181,14 +181,12 @@
       ["localhost", "127.0.0.1"].includes(window.location.hostname);
     const loginScreen = document.getElementById("loginScreen");
     const appShell = document.getElementById("appShell");
-    const tokenPanel = document.getElementById("tokenLoginPanel");
     const devPanel = document.getElementById("devLoginPanel");
     const ssoPanel = document.getElementById("ssoLoginPanel");
     const loginStatus = document.getElementById("loginStatus");
     const logout = document.getElementById("btnLogout");
     const usuario = document.getElementById("usuarioSesion");
 
-    tokenPanel.classList.toggle("d-none", CFG.SSO_HABILITADO && !CFG.MODO_DESARROLLO);
     devPanel.classList.toggle("d-none", !tokenLocal);
     ssoPanel.classList.toggle("d-none", !CFG.SSO_HABILITADO);
     document.getElementById("btnSsoLogin").onclick = API.login;
@@ -203,8 +201,7 @@
     try {
       const sesion = await API.authStatus();
       if (!sesion?.autenticado) throw new API.ApiError(401, "Inicia sesión para continuar.");
-      puedeGestionarEquipos = (sesion.roles || []).some((rol) =>
-        rol === "IMG_ADMIN" || rol === "IMG_PERSONAL_IMAGENOLOGIA");
+      puedeAdministrarMantenimiento = (sesion.roles || []).includes("IMG_ADMIN");
       usuario.textContent = sesion.usuario || "Sesión activa";
       usuario.classList.remove("d-none");
       logout.classList.remove("d-none");
@@ -218,7 +215,7 @@
       return true;
     } catch (error) {
       sesionActiva = false;
-      puedeGestionarEquipos = false;
+      puedeAdministrarMantenimiento = false;
       appShell.classList.add("d-none");
       loginScreen.classList.remove("d-none");
       usuario.classList.add("d-none");
@@ -239,7 +236,6 @@
     if (!(CFG.TOKEN_LOCAL_HABILITADO && CFG.MODO_DESARROLLO &&
       ["localhost", "127.0.0.1"].includes(window.location.hostname))) return;
 
-    const tokenForm = document.getElementById("tokenLoginForm");
     const error = document.getElementById("loginError");
     const conectar = async (boton, iniciar) => {
       error.classList.add("d-none");
@@ -247,7 +243,6 @@
       try {
         await iniciar();
         if (!await actualizarSesion()) throw new Error("El token no es válido o no tiene acceso al módulo de Imagenología.");
-        tokenForm.reset();
         await verificarApi();
         router();
       } catch (e) {
@@ -259,14 +254,14 @@
       }
     };
 
-    tokenForm.addEventListener("submit", (event) => {
+    const formulario = document.getElementById("devLoginForm");
+    formulario.addEventListener("submit", (event) => {
       event.preventDefault();
-      conectar(tokenForm.querySelector('button[type="submit"]'), () =>
-        API.usarToken(document.getElementById("loginToken").value));
-    });
-
-    document.querySelectorAll("[data-dev-role]").forEach((boton) => {
-      boton.addEventListener("click", () => conectar(boton, () => API.loginDesarrollo(boton.dataset.devRole)));
+      const nombre = document.getElementById("devLoginName").value.trim();
+      const contrasena = document.getElementById("devLoginPassword").value;
+      const rol = document.getElementById("devLoginRole").value;
+      if (!nombre || !contrasena) return;
+      conectar(formulario.querySelector('button[type="submit"]'), () => API.loginDesarrollo(rol, nombre));
     });
   }
 
@@ -874,14 +869,14 @@
           <p class="text-muted mb-0">Mientras un equipo está en mantenimiento no se puede agendar.</p>
         </div>
         <div class="d-flex flex-wrap gap-2">
-          ${puedeGestionarEquipos ? '<button class="btn btn-outline-primary" id="btnNuevoEquipo"><i class="bi bi-plus-lg me-1"></i>Registrar equipo</button>' : ""}
-          <button class="btn btn-primary" id="btnProgMant" disabled><i class="bi bi-wrench-adjustable me-1"></i>Programar mantenimiento</button>
+          ${puedeAdministrarMantenimiento ? '<button class="btn btn-outline-primary" id="btnNuevoEquipo"><i class="bi bi-plus-lg me-1"></i>Registrar equipo</button>' : ""}
+          ${puedeAdministrarMantenimiento ? '<button class="btn btn-primary" id="btnProgMant" disabled><i class="bi bi-wrench-adjustable me-1"></i>Programar mantenimiento</button>' : ""}
         </div>
       </div>
       <div class="card mb-4"><div class="card-body">
         <label class="form-label" for="mEquipo">Equipo</label>
         <div class="d-flex gap-2"><select id="mEquipo" class="form-select"><option>Cargando equipos…</option></select>
-        ${puedeGestionarEquipos ? '<button class="btn btn-outline-secondary text-nowrap" id="btnEditarEquipo" type="button" disabled><i class="bi bi-pencil me-1"></i>Editar</button>' : ""}</div>
+        ${puedeAdministrarMantenimiento ? '<button class="btn btn-outline-secondary text-nowrap" id="btnEditarEquipo" type="button" disabled><i class="bi bi-pencil me-1"></i>Editar</button>' : ""}</div>
       </div></div>
       <div id="mAlert"></div>
       <div class="card">
@@ -918,7 +913,7 @@
 
     const cargar = async () => {
       const equipoId = select.value;
-      btnProg.disabled = !equipoId;
+      if (btnProg) btnProg.disabled = !equipoId;
       if (btnEditar) btnEditar.disabled = !equipoId;
       if (!equipoId) return;
       store.guardar("img_equipo_mant", equipoId);
@@ -929,10 +924,10 @@
         const lista = r.data || [];
         cont.innerHTML = lista.length ? `
           <div class="table-responsive"><table class="table table-hover mb-0">
-            <thead class="table-light"><tr><th>ID</th><th>Tipo</th><th>Estado</th><th>Inicio</th><th>Fin</th><th>Responsable</th><th>Observaciones</th><th></th></tr></thead>
+            <thead class="table-light"><tr><th>ID</th><th>Tipo</th><th>Estado</th><th>Inicio</th><th>Fin</th><th>Responsable</th><th>Observaciones</th>${puedeAdministrarMantenimiento ? "<th></th>" : ""}</tr></thead>
             <tbody>${lista.map((m) => {
               const a = m.attributes;
-              const editable = a.estado === "programado" || a.estado === "en_proceso";
+              const editable = puedeAdministrarMantenimiento && (a.estado === "programado" || a.estado === "en_proceso");
               return `<tr>
                 <td>${esc(m.id)}</td>
                 <td class="text-capitalize">${esc(a.tipo)}</td>
@@ -969,7 +964,7 @@
     };
 
     select.onchange = cargar;
-    btnProg.onclick = () => abrirProgramarMantenimiento(select.value, select.selectedOptions[0]?.text, cargar);
+    if (btnProg) btnProg.onclick = () => abrirProgramarMantenimiento(select.value, select.selectedOptions[0]?.text, cargar);
     const btnNuevo = document.getElementById("btnNuevoEquipo");
     if (btnNuevo) btnNuevo.onclick = () => abrirGestionEquipo(null, async () => { store.guardar("img_equipo_mant", null); await vistaMantenimientos(); });
     if (btnEditar) btnEditar.onclick = () => {
