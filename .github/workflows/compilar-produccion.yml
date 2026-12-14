@@ -1,4 +1,4 @@
-name: Validar y compilar - produccion
+name: Validar, compilar y publicar - produccion
 
 on:
   push:
@@ -7,6 +7,10 @@ on:
   pull_request:
     branches:
       - produccion
+
+permissions:
+  contents: read
+  packages: write
 
 jobs:
   build:

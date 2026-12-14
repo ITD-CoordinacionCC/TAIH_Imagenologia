@@ -1,4 +1,4 @@
-name: Validar y compilar - develop
+name: Validar, compilar y publicar - develop
 
 on:
   push:
@@ -7,6 +7,10 @@ on:
   pull_request:
     branches:
       - develop
+
+permissions:
+  contents: read
+  packages: write
 
 jobs:
   build:

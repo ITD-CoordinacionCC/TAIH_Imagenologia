@@ -140,3 +140,26 @@ Sigue [las instrucciones del frontend](TAIH_Imagenologia_Frontend/README.md) par
 ```powershell
 dotnet build TAIH_Imagenologia.sln
 ```
+
+## CI/CD con GitHub Actions
+
+Los workflows de `develop`, `staging` y `produccion` restauran, compilan y ejecutan las pruebas
+en cada `push` y `pull_request`. Cuando la compilación de un `push` termina correctamente,
+publican en GitHub Container Registry (GHCR) las imágenes Docker de la API y el frontend. Cada
+imagen lleva una etiqueta del entorno (`develop`, `staging` o `produccion`) y otra con el commit;
+`latest` se actualiza solo desde `produccion`. El `GITHUB_TOKEN` del workflow publica los paquetes,
+sin agregar credenciales de registry al repositorio.
+
+Para usar las imágenes publicadas en un servidor, inicia sesión en GHCR con una cuenta que tenga
+acceso de lectura a los paquetes, conserva el `.env` del servidor y define en él, por ejemplo:
+
+```dotenv
+IMAGENOLOGIA_API_IMAGE=ghcr.io/itd-coordinacioncc/taih-imagenologia-api:produccion
+IMAGENOLOGIA_FRONTEND_IMAGE=ghcr.io/itd-coordinacioncc/taih-imagenologia-frontend:produccion
+```
+
+Después ejecuta `docker compose pull api nginx` y `docker compose up -d api nginx`. Los servicios
+`db`, sus volúmenes y la configuración de Seguridad se conservan en el servidor. El workflow
+entrega las imágenes al registry; no actualiza por SSH un servidor remoto. Para despliegue remoto
+automático se necesita configurar el servidor destino y sus credenciales de despliegue fuera del
+repositorio.

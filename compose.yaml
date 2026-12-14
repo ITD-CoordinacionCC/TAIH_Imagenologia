@@ -23,6 +23,7 @@ services:
       - imagenologia
 
   api:
+    image: ${IMAGENOLOGIA_API_IMAGE:-taih_imagenologia-api:latest}
     build:
       context: .
       dockerfile: Dockerfile
@@ -54,10 +55,10 @@ services:
       - imagenologia
 
   nginx:
+    image: ${IMAGENOLOGIA_FRONTEND_IMAGE:-taih_imagenologia-frontend:latest}
     build:
       context: .
       dockerfile: nginx/Dockerfile
-    image: taih_imagenologia-frontend:latest
     restart: unless-stopped
     ports:
       - "${IMAGENOLOGIA_BIND_ADDRESS:-127.0.0.1}:${IMAGENOLOGIA_PORT:-5027}:80"
