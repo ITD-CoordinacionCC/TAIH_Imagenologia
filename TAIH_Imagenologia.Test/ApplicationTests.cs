@@ -25,9 +25,7 @@ public sealed class ApplicationTests
         TestData.Set(estudio, nameof(EstudioCatalogo.ModalidadId), modalidad);
         return estudio;
     }
-
-    [Fact]
-    public async Task CrearSolicitud_GuardaNormalizaYRecuperaIdempotencia()
+    private async Task CrearSolicitud_GuardaNormalizaYRecuperaIdempotencia()
     {
         var repo = new Mock<ISolicitudRepository>();
         repo.Setup(r => r.ObtenerPorOrigenAsync(It.IsAny<string>(), It.IsAny<string>(), Ct)).ReturnsAsync((Solicitud?)null);
@@ -49,12 +47,7 @@ public sealed class ApplicationTests
         Assert.False(repetida.Nueva);
         Assert.Equal("PROGRAMADA", repetida.Estado);
     }
-
-    [Theory]
-    [InlineData("modulo", "moduloOrigen debe ser URG, HOS, QX o CE.")]
-    [InlineData("guid", "claveOrigen debe ser un UUID válido.")]
-    [InlineData("prioridad", "prioridad debe ser NORMAL, URGENTE o CRITICA.")]
-    public async Task CrearSolicitud_RechazaEntradasInvalidas(string campo, string mensaje)
+    private async Task CrearSolicitud_RechazaEntradasInvalidas(string campo, string mensaje)
     {
         var repo = new Mock<ISolicitudRepository>();
         var handler = new CrearSolicitudEstudioHandler(repo.Object);
@@ -68,9 +61,7 @@ public sealed class ApplicationTests
         Assert.Equal(mensaje, ex.Message);
         repo.VerifyNoOtherCalls();
     }
-
-    [Fact]
-    public async Task CrearSolicitud_CubreEstudioDuplicadoYCarreraConcurrente()
+    private async Task CrearSolicitud_CubreEstudioDuplicadoYCarreraConcurrente()
     {
         var repo = new Mock<ISolicitudRepository>();
         repo.Setup(r => r.ObtenerPorOrigenAsync(It.IsAny<string>(), It.IsAny<string>(), Ct)).ReturnsAsync((Solicitud?)null);
@@ -89,9 +80,7 @@ public sealed class ApplicationTests
             .ReturnsAsync((Solicitud?)null).ReturnsAsync((Solicitud?)null);
         await Assert.ThrowsAsync<InvalidOperationException>(() => handler.Handle(CrearCommand(), Ct));
     }
-
-    [Fact]
-    public async Task CrearSolicitudRechazaFolioReferenciaDemasiadoLargo()
+    private async Task CrearSolicitudRechazaFolioReferenciaDemasiadoLargo()
     {
         var repo = new Mock<ISolicitudRepository>();
         repo.Setup(r => r.ObtenerPorOrigenAsync(It.IsAny<string>(), It.IsAny<string>(), Ct)).ReturnsAsync((Solicitud?)null);
@@ -99,19 +88,13 @@ public sealed class ApplicationTests
         var cmd = CrearCommand() with { FolioReferencia = new string('F', 101) };
         await Assert.ThrowsAsync<SolicitudInvalidaException>(() => new CrearSolicitudEstudioHandler(repo.Object).Handle(cmd, Ct));
     }
-
-    [Theory]
-    [InlineData(null, "moduloOrigen es obligatorio.")]
-    [InlineData("URG", "claveOrigen debe ser un UUID válido.")]
-    public async Task CrearSolicitud_ValidaCamposObligatorios(string? modulo, string mensaje)
+    private async Task CrearSolicitud_ValidaCamposObligatorios(string? modulo, string mensaje)
     {
         var handler = new CrearSolicitudEstudioHandler(new Mock<ISolicitudRepository>().Object);
         var cmd = CrearCommand() with { ModuloOrigen = modulo, ClaveOrigen = modulo is null ? CrearCommand().ClaveOrigen : "bad" };
         Assert.Equal(mensaje, (await Assert.ThrowsAsync<SolicitudInvalidaException>(() => handler.Handle(cmd, Ct))).Message);
     }
-
-    [Fact]
-    public async Task ProgramarSolicitud_ReservaYCalculaFin()
+    private async Task ProgramarSolicitud_ReservaYCalculaFin()
     {
         var repo = new Mock<ISolicitudRepository>();
         var solicitud = TestData.CrearSolicitudPersistida();
@@ -132,16 +115,7 @@ public sealed class ApplicationTests
         Assert.Equal(start.UtcDateTime, result.Inicio.UtcDateTime);
         Assert.Equal(start.UtcDateTime.AddMinutes(30), result.Fin.UtcDateTime);
     }
-
-    [Theory]
-    [InlineData(EstadoReservaEquipo.SolicitudNoEncontrada, typeof(SolicitudNoEncontradaException))]
-    [InlineData(EstadoReservaEquipo.EquipoNoEncontrado, typeof(EquipoNoEncontradoException))]
-    [InlineData(EstadoReservaEquipo.SolicitudNoProgramable, typeof(ProgramacionConflictException))]
-    [InlineData(EstadoReservaEquipo.EquipoNoOperativo, typeof(ProgramacionConflictException))]
-    [InlineData(EstadoReservaEquipo.ModalidadIncompatible, typeof(ProgramacionConflictException))]
-    [InlineData(EstadoReservaEquipo.EquipoEnMantenimiento, typeof(ProgramacionConflictException))]
-    [InlineData(EstadoReservaEquipo.HorarioOcupado, typeof(ProgramacionConflictException))]
-    public async Task ProgramarSolicitud_MapeaConflictos(EstadoReservaEquipo estado, Type exceptionType)
+    private async Task ProgramarSolicitud_MapeaConflictos(EstadoReservaEquipo estado, Type exceptionType)
     {
         var repo = new Mock<ISolicitudRepository>();
         repo.Setup(r => r.ObtenerPorFolioAsync(It.IsAny<string>(), Ct)).ReturnsAsync(TestData.CrearSolicitudPersistida());
@@ -154,19 +128,13 @@ public sealed class ApplicationTests
         Assert.NotNull(ex);
         Assert.Equal(exceptionType, ex.GetType());
     }
-
-    [Theory]
-    [InlineData(null, 1, "folioSolicitud es obligatorio.")]
-    [InlineData("IMG-1", 0, "equipoId debe ser mayor que cero.")]
-    public async Task ProgramarSolicitud_ValidaCampos(string? folio, long equipoId, string mensaje)
+    private async Task ProgramarSolicitud_ValidaCampos(string? folio, long equipoId, string mensaje)
     {
         var handler = new ProgramarSolicitudEstudioHandler(new Mock<ISolicitudRepository>().Object);
         Assert.Equal(mensaje, (await Assert.ThrowsAsync<SolicitudInvalidaException>(() =>
             handler.Handle(new(folio, equipoId, TestData.Future()), Ct))).Message);
     }
-
-    [Fact]
-    public async Task ProgramarSolicitud_RechazaFechaVaciaPasadaEstadoYDuracion()
+    private async Task ProgramarSolicitud_RechazaFechaVaciaPasadaEstadoYDuracion()
     {
         var handler = new ProgramarSolicitudEstudioHandler(new Mock<ISolicitudRepository>().Object);
         await Assert.ThrowsAsync<SolicitudInvalidaException>(() => handler.Handle(new("F", 1, default), Ct));
@@ -180,9 +148,7 @@ public sealed class ApplicationTests
         repo.Setup(r => r.ObtenerDuracionEstudioAsync(7, Ct)).ReturnsAsync((int?)null);
         await Assert.ThrowsAsync<InvalidOperationException>(() => new ProgramarSolicitudEstudioHandler(repo.Object).Handle(new("F", 1, TestData.Future()), Ct));
     }
-
-    [Fact]
-    public async Task CatalogosNormalizanYValidanModalidad()
+    private async Task CatalogosNormalizanYValidanModalidad()
     {
         var repo = new Mock<ISolicitudRepository>();
         repo.Setup(r => r.ExisteModalidadActivaAsync("RX", Ct)).ReturnsAsync(true);
@@ -198,9 +164,7 @@ public sealed class ApplicationTests
         repo.Setup(r => r.ListarEstudiosActivosAsync(null, Ct)).ReturnsAsync(Array.Empty<EstudioProgramacionItem>());
         Assert.Empty(await new ListarEstudiosActivosHandler(repo.Object).Handle(new(null), Ct));
     }
-
-    [Fact]
-    public async Task ListarSolicitudesNormalizaFiltrosYPagina()
+    private async Task ListarSolicitudesNormalizaFiltrosYPagina()
     {
         var repo = new Mock<ISolicitudRepository>();
         repo.Setup(r => r.ContarSolicitudesAsync("PROGRAMADA", "quirofano", "CRITICA", Ct)).ReturnsAsync(26);
@@ -215,23 +179,12 @@ public sealed class ApplicationTests
         repo.Setup(r => r.ListarSolicitudesAsync(null, null, null, 0, 25, Ct)).ReturnsAsync(Array.Empty<SolicitudListadoDatos>());
         Assert.Equal(0, (await new ListarSolicitudesHandler(repo.Object).Handle(new(null, null, null), Ct)).TotalPaginas);
     }
-
-    [Theory]
-    [InlineData(0, 25, null, null, null)]
-    [InlineData(1000001, 25, null, null, null)]
-    [InlineData(1, 0, null, null, null)]
-    [InlineData(1, 101, null, null, null)]
-    [InlineData(1, 25, "MAL", null, null)]
-    [InlineData(1, 25, null, "MAL", null)]
-    [InlineData(1, 25, null, null, "MAL")]
-    public async Task ListarSolicitudesRechazaFiltrosInvalidos(int pagina, int tamano, string? estado, string? modulo, string? prioridad)
+    private async Task ListarSolicitudesRechazaFiltrosInvalidos(int pagina, int tamano, string? estado, string? modulo, string? prioridad)
     {
         var handler = new ListarSolicitudesHandler(new Mock<ISolicitudRepository>().Object);
         await Assert.ThrowsAsync<SolicitudInvalidaException>(() => handler.Handle(new(estado, modulo, prioridad, pagina, tamano), Ct));
     }
-
-    [Fact]
-    public async Task ConsultarSolicitudComponeReferenciasYFechaLocal()
+    private async Task ConsultarSolicitudComponeReferenciasYFechaLocal()
     {
         var repo = new Mock<ISolicitudRepository>();
         var solicitud = TestData.CrearSolicitudPersistida("PROGRAMADA");
@@ -250,11 +203,7 @@ public sealed class ApplicationTests
         Assert.Null(await new ConsultarSolicitudEstudioHandler(repo.Object, atenciones.Object).Handle(new("missing"), Ct));
         Assert.Equal("2026-01-01T06:00:00", FechaImagenologia.FormatearLocal(new DateTime(2026, 1, 1, 12, 0, 0)));
     }
-
-    [Theory]
-    [InlineData(EstadoCancelacionSolicitud.Cancelada)]
-    [InlineData(EstadoCancelacionSolicitud.YaCancelada)]
-    public async Task CancelarSolicitudDevuelveResultado(EstadoCancelacionSolicitud estado)
+    private async Task CancelarSolicitudDevuelveResultado(EstadoCancelacionSolicitud estado)
     {
         var repo = new Mock<ISolicitudRepository>();
         repo.Setup(r => r.CancelarSolicitudAsync("F", "Motivo", Ct)).ReturnsAsync(
@@ -266,12 +215,7 @@ public sealed class ApplicationTests
         Assert.Equal("Motivo", result.MotivoCancelacion);
         Assert.Equal(DateTimeKind.Utc, result.FechaActualizacion.UtcDateTime.Kind);
     }
-
-    [Theory]
-    [InlineData(EstadoCancelacionSolicitud.SolicitudNoEncontrada, typeof(SolicitudNoEncontradaException))]
-    [InlineData(EstadoCancelacionSolicitud.EstadoNoCancelable, typeof(CancelacionConflictException))]
-    [InlineData(EstadoCancelacionSolicitud.AgendaNoEncontrada, typeof(CancelacionConflictException))]
-    public async Task CancelarSolicitudMapeaErrores(EstadoCancelacionSolicitud estado, Type tipo)
+    private async Task CancelarSolicitudMapeaErrores(EstadoCancelacionSolicitud estado, Type tipo)
     {
         var repo = new Mock<ISolicitudRepository>();
         repo.Setup(r => r.CancelarSolicitudAsync(It.IsAny<string>(), It.IsAny<string>(), Ct))
@@ -280,9 +224,7 @@ public sealed class ApplicationTests
             .Handle(new("F", "Motivo"), Ct));
         Assert.Equal(tipo, ex!.GetType());
     }
-
-    [Fact]
-    public async Task CancelarSolicitudValidaLongitudes()
+    private async Task CancelarSolicitudValidaLongitudes()
     {
         var handler = new CancelarSolicitudEstudioHandler(new Mock<ISolicitudRepository>().Object);
         await Assert.ThrowsAsync<SolicitudInvalidaException>(() => handler.Handle(new(" ", "x"), Ct));
@@ -290,9 +232,7 @@ public sealed class ApplicationTests
         await Assert.ThrowsAsync<SolicitudInvalidaException>(() => handler.Handle(new(new string('f', 33), "x"), Ct));
         await Assert.ThrowsAsync<SolicitudInvalidaException>(() => handler.Handle(new("F", new string('x', 2001)), Ct));
     }
-
-    [Fact]
-    public async Task CambiarEstadoSolicitudRechazaYMapeaResultados()
+    private async Task CambiarEstadoSolicitudRechazaYMapeaResultados()
     {
         var repo = new Mock<ISolicitudRepository>();
         var handler = new CambiarEstadoSolicitudHandler(repo.Object);
@@ -308,22 +248,14 @@ public sealed class ApplicationTests
         Assert.Equal("Duplicada", result.MotivoRechazo);
         Assert.Equal(DateTimeKind.Utc, result.FechaActualizacion.UtcDateTime.Kind);
     }
-
-    [Theory]
-    [InlineData(EstadoCambioSolicitud.YaEstabaEnEseEstado)]
-    [InlineData(EstadoCambioSolicitud.Cambiada)]
-    public async Task CambiarEstadoSolicitudRetornaIdempotente(EstadoCambioSolicitud estado)
+    private async Task CambiarEstadoSolicitudRetornaIdempotente(EstadoCambioSolicitud estado)
     {
         var repo = new Mock<ISolicitudRepository>();
         repo.Setup(r => r.CambiarEstadoSolicitudAsync("F", "RECHAZADA", "x", Ct)).ReturnsAsync(
             new ResultadoCambiarEstadoSolicitud(estado, Guid.Empty, "F", "RECHAZADA", "x", DateTime.UtcNow));
         Assert.Equal("RECHAZADA", (await new CambiarEstadoSolicitudHandler(repo.Object).Handle(new("F", "RECHAZADA", "x"), Ct)).Estado);
     }
-
-    [Theory]
-    [InlineData(EstadoCambioSolicitud.SolicitudNoEncontrada, typeof(SolicitudNoEncontradaException))]
-    [InlineData(EstadoCambioSolicitud.TransicionNoPermitida, typeof(CambioEstadoSolicitudConflictException))]
-    public async Task CambiarEstadoSolicitudMapeaConflicto(EstadoCambioSolicitud estado, Type tipo)
+    private async Task CambiarEstadoSolicitudMapeaConflicto(EstadoCambioSolicitud estado, Type tipo)
     {
         var repo = new Mock<ISolicitudRepository>();
         repo.Setup(r => r.CambiarEstadoSolicitudAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), Ct))
@@ -332,9 +264,7 @@ public sealed class ApplicationTests
         Assert.Equal(tipo, ex!.GetType());
         await Assert.ThrowsAsync<SolicitudInvalidaException>(() => new CambiarEstadoSolicitudHandler(repo.Object).Handle(new(new string('x', 33), "RECHAZADA", "x"), Ct));
     }
-
-    [Fact]
-    public async Task RegistrarRealizacionPersisteDatosYValidaEstado()
+    private async Task RegistrarRealizacionPersisteDatosYValidaEstado()
     {
         var repo = new Mock<ISolicitudRepository>();
         var solicitud = TestData.CrearSolicitudPersistida("PROGRAMADA");
@@ -355,14 +285,7 @@ public sealed class ApplicationTests
         await Assert.ThrowsAsync<SolicitudNoEncontradaException>(() => new RegistrarRealizacionEstudioHandler(repo.Object)
             .Handle(new("MISS", "ACC", "1.2", "PACS", null), Ct));
     }
-
-    [Theory]
-    [InlineData(EstadoRegistroRealizacion.SolicitudNoEncontrada)]
-    [InlineData(EstadoRegistroRealizacion.SolicitudNoProgramada)]
-    [InlineData(EstadoRegistroRealizacion.YaRealizada)]
-    [InlineData(EstadoRegistroRealizacion.ReferenciaDuplicada)]
-    [InlineData(EstadoRegistroRealizacion.AgendaNoEncontrada)]
-    public async Task RegistrarRealizacionMapeaConflictos(EstadoRegistroRealizacion estado)
+    private async Task RegistrarRealizacionMapeaConflictos(EstadoRegistroRealizacion estado)
     {
         var repo = new Mock<ISolicitudRepository>();
         repo.Setup(r => r.ObtenerPorFolioAsync("F", Ct)).ReturnsAsync(TestData.CrearSolicitudPersistida("PROGRAMADA"));
@@ -371,9 +294,7 @@ public sealed class ApplicationTests
         await Assert.ThrowsAnyAsync<Exception>(() => new RegistrarRealizacionEstudioHandler(repo.Object)
             .Handle(new("F", "A", "1.2", "P", null), Ct));
     }
-
-    [Fact]
-    public async Task RegistrarInformeCreaInformeFirmadoYValidaDatos()
+    private async Task RegistrarInformeCreaInformeFirmadoYValidaDatos()
     {
         var repo = new Mock<ISolicitudRepository>();
         repo.Setup(r => r.ObtenerPorFolioAsync("F", Ct)).ReturnsAsync(TestData.CrearSolicitudPersistida("REALIZADA"));
@@ -392,13 +313,7 @@ public sealed class ApplicationTests
         await Assert.ThrowsAsync<SolicitudInvalidaException>(() => new RegistrarInformeRadiologicoHandler(repo.Object).Handle(new("F", "33333333-3333-3333-3333-333333333333", "", "i"), Ct));
         await Assert.ThrowsAsync<SolicitudInvalidaException>(() => new RegistrarInformeRadiologicoHandler(repo.Object).Handle(new("F", "33333333-3333-3333-3333-333333333333", "h", ""), Ct));
     }
-
-    [Theory]
-    [InlineData(EstadoRegistroInforme.SolicitudNoEncontrada)]
-    [InlineData(EstadoRegistroInforme.EstadoNoRealizado)]
-    [InlineData(EstadoRegistroInforme.RealizacionNoEncontrada)]
-    [InlineData(EstadoRegistroInforme.YaInformada)]
-    public async Task RegistrarInformeMapeaErrores(EstadoRegistroInforme estado)
+    private async Task RegistrarInformeMapeaErrores(EstadoRegistroInforme estado)
     {
         var repo = new Mock<ISolicitudRepository>();
         repo.Setup(r => r.ObtenerPorFolioAsync("F", Ct)).ReturnsAsync(TestData.CrearSolicitudPersistida("REALIZADA"));
@@ -410,9 +325,7 @@ public sealed class ApplicationTests
             ? typeof(SolicitudNoEncontradaException)
             : typeof(InformeConflictException), ex!.GetType());
     }
-
-    [Fact]
-    public async Task RegistrarAtencionGuardaMarcasYNormalizaOpcionales()
+    private async Task RegistrarAtencionGuardaMarcasYNormalizaOpcionales()
     {
         var repo = new Mock<IAtencionPacienteRepository>();
         var datos = new AtencionPacienteDatos(true, true, true, false, false, null, null, DateTime.UtcNow);
@@ -437,9 +350,7 @@ public sealed class ApplicationTests
         await Assert.ThrowsAsync<AtencionPacienteConflictException>(() => new RegistrarAtencionPacienteHandler(repo.Object).Handle(new("F", false, false, false, false, false, null, null), Ct));
         await Assert.ThrowsAsync<SolicitudInvalidaException>(() => new RegistrarAtencionPacienteHandler(repo.Object).Handle(new(" ", false, false, false, false, false, null, null), Ct));
     }
-
-    [Fact]
-    public async Task CrearYActualizarEquipoValidanYMapeanEstados()
+    private async Task CrearYActualizarEquipoValidanYMapeanEstados()
     {
         var repo = new Mock<IEquipoRepository>();
         var equipo = new EquipoGestionItem(1, "RX1", "Rayos X", "RX", "Radiografía", "A", "operativo");
@@ -464,9 +375,7 @@ public sealed class ApplicationTests
         repo.Setup(r => r.ActualizarAsync(1, It.IsAny<EquipoEdicion>(), Ct)).ReturnsAsync(new ResultadoEquipo(EstadoResultadoEquipo.Guardado, equipo));
         Assert.Equal(equipo.Codigo, (await new ActualizarEquipoHandler(repo.Object).Handle(new(1, "x", "n", "RX", null, null), Ct)).Codigo);
     }
-
-    [Fact]
-    public async Task MantenimientoEquipoCubreCrearListarYActualizar()
+    private async Task MantenimientoEquipoCubreCrearListarYActualizar()
     {
         var repo = new Mock<IMantenimientoEquipoRepository>();
         var item = new MantenimientoProgramado(1, 2, "RX", "preventivo", "programado", DateTime.UtcNow, DateTime.UtcNow.AddHours(1), null, null);
@@ -508,9 +417,7 @@ public sealed class ApplicationTests
         repo.Setup(r => r.CambiarEstadoAsync(1, 1, "completado", Ct)).ReturnsAsync(new ResultadoActualizarMantenimiento(EstadoActualizarMantenimiento.Actualizado, item));
         Assert.Equal(item, await cambiar.Handle(new(1, 1, " COMPLETADO "), Ct));
     }
-
-    [Fact]
-    public async Task EnviarResultadoAExpedienteValidaYConstruyeDocumento()
+    private async Task EnviarResultadoAExpedienteValidaYConstruyeDocumento()
     {
         var repo = new Mock<ISolicitudRepository>();
         var solicitud = TestData.CrearSolicitudPersistida("INFORMADA");
@@ -540,9 +447,7 @@ public sealed class ApplicationTests
         repo.Setup(r => r.ObtenerPorFolioAsync("P", Ct)).ReturnsAsync(invalidPatient);
         await Assert.ThrowsAsync<SolicitudInvalidaException>(() => handler.Handle(new("P"), Ct));
     }
-
-    [Fact]
-    public async Task ListarReferenciasYHealthDeleganAlRepositorio()
+    private async Task ListarReferenciasYHealthDeleganAlRepositorio()
     {
         var repo = new Mock<ISolicitudRepository>();
         repo.Setup(r => r.ListarPacientesReferenciaAsync(Ct)).ReturnsAsync(new[] { new PacienteReferencia(Guid.Empty, "E", "Paciente") });
@@ -553,17 +458,13 @@ public sealed class ApplicationTests
         health.Setup(h => h.CanConnectAsync(Ct)).ReturnsAsync(true);
         Assert.True(await new ConsultarEstadoBaseDatosHandler(health.Object).Handle(new(), Ct));
     }
-
-    [Fact]
-    public void AddApplicationRegistraMediatr()
+    private void AddApplicationRegistraMediatr()
     {
         var services = new ServiceCollection();
         Assert.Same(services, services.AddApplication());
         Assert.NotEmpty(services);
     }
-
-    [Fact]
-    public async Task ListarSolicitudesMapeaTodosLosEstadosYModulos()
+    private async Task ListarSolicitudesMapeaTodosLosEstadosYModulos()
     {
         var states = new[] { "recibida", "solicitada", "devuelta", "rechazada", "programada", "en_proceso", "en_sala", "realizada", "resultado_disponible", "informada", "cancelada", "nuevo" };
         var modules = new[] { "urgencias", "piso_hospitalario", "quirofano", "consulta_externa", "externo" };
@@ -581,9 +482,7 @@ public sealed class ApplicationTests
         Assert.Equal("NUEVO", result.Solicitudes[^1].Estado);
         Assert.Equal(new[] { "URG", "HOS", "QX", "CE", "EXTERNO" }, result.Solicitudes.Take(5).Select(s => s.ModuloOrigen));
     }
-
-    [Fact]
-    public async Task ConsultarSolicitudManejaReferenciasInvalidasYDatosOpcionalesAusentes()
+    private async Task ConsultarSolicitudManejaReferenciasInvalidasYDatosOpcionalesAusentes()
     {
         var repo = new Mock<ISolicitudRepository>();
         var solicitud = TestData.CrearSolicitudPersistida();
@@ -601,9 +500,7 @@ public sealed class ApplicationTests
         Assert.Equal(atencion, result.AtencionPaciente);
         Assert.Equal("URG", result.ModuloOrigen);
     }
-
-    [Fact]
-    public async Task ValidacionesDeCancelacionYRechazoCubrenObligatoriosYLimites()
+    private async Task ValidacionesDeCancelacionYRechazoCubrenObligatoriosYLimites()
     {
         var cancel = new CancelarSolicitudEstudioHandler(new Mock<ISolicitudRepository>().Object);
         await Assert.ThrowsAsync<SolicitudInvalidaException>(() => cancel.Handle(new(new string('x', 33), "x"), Ct));
@@ -613,9 +510,7 @@ public sealed class ApplicationTests
         await Assert.ThrowsAsync<SolicitudInvalidaException>(() => reject.Handle(new(new string('x', 33), "RECHAZADA", "x"), Ct));
         await Assert.ThrowsAsync<SolicitudInvalidaException>(() => reject.Handle(new("F", "RECHAZADA", new string('x', 2001)), Ct));
     }
-
-    [Fact]
-    public async Task DatosObligatoriosDeRealizacionEInformeRechazanEspaciosYLargos()
+    private async Task DatosObligatoriosDeRealizacionEInformeRechazanEspaciosYLargos()
     {
         var repo = new Mock<ISolicitudRepository>();
         var realizar = new RegistrarRealizacionEstudioHandler(repo.Object);
@@ -633,9 +528,134 @@ public sealed class ApplicationTests
         await Assert.ThrowsAsync<SolicitudInvalidaException>(() => informe.Handle(new("F", "33333333-3333-3333-3333-333333333333", "h", new string('i', 10001)), Ct));
     }
 
+    [Fact]
+    public async Task CrearSolicitud_CubreAltaIdempotenciaYValidaciones()
+    {
+        await CrearSolicitud_GuardaNormalizaYRecuperaIdempotencia();
+        await CrearSolicitud_CubreEstudioDuplicadoYCarreraConcurrente();
+        await CrearSolicitudRechazaFolioReferenciaDemasiadoLargo();
+        foreach (var (campo, mensaje) in new[]
+        {
+            ("modulo", "moduloOrigen debe ser URG, HOS, QX o CE."),
+            ("guid", "claveOrigen debe ser un UUID válido."),
+            ("prioridad", "prioridad debe ser NORMAL, URGENTE o CRITICA.")
+        }) await CrearSolicitud_RechazaEntradasInvalidas(campo, mensaje);
+        await CrearSolicitud_ValidaCamposObligatorios(null, "moduloOrigen es obligatorio.");
+        await CrearSolicitud_ValidaCamposObligatorios("URG", "claveOrigen debe ser un UUID válido.");
+    }
+
+    [Fact]
+    public async Task ProgramarSolicitud_CubreReservaValidacionesYConflictos()
+    {
+        await ProgramarSolicitud_ReservaYCalculaFin();
+        foreach (var (estado, tipo) in new[]
+        {
+            (EstadoReservaEquipo.SolicitudNoEncontrada, typeof(SolicitudNoEncontradaException)),
+            (EstadoReservaEquipo.EquipoNoEncontrado, typeof(EquipoNoEncontradoException)),
+            (EstadoReservaEquipo.SolicitudNoProgramable, typeof(ProgramacionConflictException)),
+            (EstadoReservaEquipo.EquipoNoOperativo, typeof(ProgramacionConflictException)),
+            (EstadoReservaEquipo.ModalidadIncompatible, typeof(ProgramacionConflictException)),
+            (EstadoReservaEquipo.EquipoEnMantenimiento, typeof(ProgramacionConflictException)),
+            (EstadoReservaEquipo.HorarioOcupado, typeof(ProgramacionConflictException))
+        }) await ProgramarSolicitud_MapeaConflictos(estado, tipo);
+        await ProgramarSolicitud_ValidaCampos(null, 1, "folioSolicitud es obligatorio.");
+        await ProgramarSolicitud_ValidaCampos("IMG-1", 0, "equipoId debe ser mayor que cero.");
+        await ProgramarSolicitud_RechazaFechaVaciaPasadaEstadoYDuracion();
+    }
+
+    [Fact]
+    public async Task ConsultasYCatalogos_CubrenFiltrosYMapeos()
+    {
+        await CatalogosNormalizanYValidanModalidad();
+        await ListarSolicitudesNormalizaFiltrosYPagina();
+        foreach (var args in new (int Pagina, int Tamano, string? Estado, string? Modulo, string? Prioridad)[]
+        {
+            (0, 25, null, null, null), (1000001, 25, null, null, null),
+            (1, 0, null, null, null), (1, 101, null, null, null),
+            (1, 25, "MAL", null, null), (1, 25, null, "MAL", null),
+            (1, 25, null, null, "MAL")
+        }) await ListarSolicitudesRechazaFiltrosInvalidos(args.Pagina, args.Tamano, args.Estado, args.Modulo, args.Prioridad);
+        await ListarSolicitudesMapeaTodosLosEstadosYModulos();
+    }
+
+    [Fact]
+    public async Task ConsultarSolicitud_ComponeDetalleYReferenciasOpcionales()
+    {
+        await ConsultarSolicitudComponeReferenciasYFechaLocal();
+        await ConsultarSolicitudManejaReferenciasInvalidasYDatosOpcionalesAusentes();
+    }
+
+    [Fact]
+    public async Task CancelarSolicitud_CubreResultadosYValidaciones()
+    {
+        await CancelarSolicitudDevuelveResultado(EstadoCancelacionSolicitud.Cancelada);
+        await CancelarSolicitudDevuelveResultado(EstadoCancelacionSolicitud.YaCancelada);
+        foreach (var (estado, tipo) in new[]
+        {
+            (EstadoCancelacionSolicitud.SolicitudNoEncontrada, typeof(SolicitudNoEncontradaException)),
+            (EstadoCancelacionSolicitud.EstadoNoCancelable, typeof(CancelacionConflictException)),
+            (EstadoCancelacionSolicitud.AgendaNoEncontrada, typeof(CancelacionConflictException))
+        }) await CancelarSolicitudMapeaErrores(estado, tipo);
+        await CancelarSolicitudValidaLongitudes();
+        await ValidacionesDeCancelacionYRechazoCubrenObligatoriosYLimites();
+    }
+
+    [Fact]
+    public async Task CambiarEstado_CubreRechazoYConflictos()
+    {
+        await CambiarEstadoSolicitudRechazaYMapeaResultados();
+        await CambiarEstadoSolicitudRetornaIdempotente(EstadoCambioSolicitud.Cambiada);
+        await CambiarEstadoSolicitudRetornaIdempotente(EstadoCambioSolicitud.YaEstabaEnEseEstado);
+        await CambiarEstadoSolicitudMapeaConflicto(EstadoCambioSolicitud.SolicitudNoEncontrada, typeof(SolicitudNoEncontradaException));
+        await CambiarEstadoSolicitudMapeaConflicto(EstadoCambioSolicitud.TransicionNoPermitida, typeof(CambioEstadoSolicitudConflictException));
+    }
+
+    [Fact]
+    public async Task RealizacionEInforme_CubrenRegistroYErrores()
+    {
+        await RegistrarRealizacionPersisteDatosYValidaEstado();
+        foreach (var estado in new[] { EstadoRegistroRealizacion.SolicitudNoEncontrada, EstadoRegistroRealizacion.SolicitudNoProgramada,
+                     EstadoRegistroRealizacion.YaRealizada, EstadoRegistroRealizacion.ReferenciaDuplicada,
+                     EstadoRegistroRealizacion.AgendaNoEncontrada })
+            await RegistrarRealizacionMapeaConflictos(estado);
+        await RegistrarInformeCreaInformeFirmadoYValidaDatos();
+        foreach (var estado in new[] { EstadoRegistroInforme.SolicitudNoEncontrada, EstadoRegistroInforme.EstadoNoRealizado,
+                     EstadoRegistroInforme.RealizacionNoEncontrada, EstadoRegistroInforme.YaInformada })
+            await RegistrarInformeMapeaErrores(estado);
+        await DatosObligatoriosDeRealizacionEInformeRechazanEspaciosYLargos();
+    }
+
+    [Fact]
+    public async Task AtencionPaciente_CubreGuardadoYEstadosDeError()
+    {
+        await RegistrarAtencionGuardaMarcasYNormalizaOpcionales();
+    }
+
+    [Fact]
+    public async Task EquiposYMantenimientos_CubrenGestionYValidaciones()
+    {
+        await CrearYActualizarEquipoValidanYMapeanEstados();
+        await MantenimientoEquipoCubreCrearListarYActualizar();
+    }
+
+    [Fact]
+    public async Task Expediente_ConstruyeDocumentoYValidaPrecondiciones()
+    {
+        await EnviarResultadoAExpedienteValidaYConstruyeDocumento();
+    }
+
+    [Fact]
+    public async Task Dependencias_ListasReferenciasYRegistraMediatr()
+    {
+        await ListarReferenciasYHealthDeleganAlRepositorio();
+        AddApplicationRegistraMediatr();
+    }
+
     private static CrearSolicitudEstudioCommand CrearCommand() => new("URG", "11111111-1111-1111-1111-111111111111", "REF",
         "22222222-2222-2222-2222-222222222222", "RX", "NORMAL", "33333333-3333-3333-3333-333333333333", null);
 }
+
+
 
 
 

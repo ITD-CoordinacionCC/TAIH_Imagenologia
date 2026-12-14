@@ -6,8 +6,7 @@ namespace TAIH_Imagenologia.Test;
 
 public sealed class DomainTests
 {
-    [Fact]
-    public void Solicitud_RecorreEstadosValidosYGuardaMotivos()
+    private void Solicitud_RecorreEstadosValidosYGuardaMotivos()
     {
         var solicitud = TestData.CrearSolicitudPersistida();
         Assert.Equal("SOLICITADA", solicitud.Estado);
@@ -40,9 +39,7 @@ public sealed class DomainTests
         var realizada = TestData.CrearSolicitudPersistida("REALIZADA");
         Assert.Throws<InvalidOperationException>(() => realizada.Cancelar("no"));
     }
-
-    [Fact]
-    public void AgendaEquipo_ValidaIntervaloYPermiteCerrarUnaSolaVez()
+    private void AgendaEquipo_ValidaIntervaloYPermiteCerrarUnaSolaVez()
     {
         var inicio = DateTime.UtcNow.AddHours(1);
         Assert.Throws<ArgumentException>(() => new AgendaEquipo(1, 2, 3, inicio, inicio));
@@ -58,9 +55,7 @@ public sealed class DomainTests
         Assert.Equal("cancelada", cancelable.Estado);
         Assert.Throws<InvalidOperationException>(() => cancelable.Cancelar());
     }
-
-    [Fact]
-    public void MantenimientoEquipo_ValidaFechasYTransiciones()
+    private void MantenimientoEquipo_ValidaFechasYTransiciones()
     {
         var inicio = DateTime.UtcNow.AddDays(1);
         Assert.Throws<ArgumentOutOfRangeException>(() => new MantenimientoEquipo(0, "revision", inicio, inicio.AddHours(1), null, null));
@@ -74,9 +69,7 @@ public sealed class DomainTests
         Assert.Equal("cancelado", cancelado.Estado);
         Assert.Throws<InvalidOperationException>(() => cancelado.Completar());
     }
-
-    [Fact]
-    public void Equipo_ActualizaDatos()
+    private void Equipo_ActualizaDatos()
     {
         var equipo = new Equipo("RX-1", "Rayos X", 1, "Sala 1", "operativo");
         equipo.Actualizar("CT-1", "Tomógrafo", 3, null, "mantenimiento");
@@ -86,9 +79,7 @@ public sealed class DomainTests
         Assert.Null(equipo.Sala);
         Assert.Equal("mantenimiento", equipo.Estado);
     }
-
-    [Fact]
-    public void AtencionPaciente_ActualizaTodasLasMarcas()
+    private void AtencionPaciente_ActualizaTodasLasMarcas()
     {
         var atencion = new AtencionPacienteSolicitud(4, true, false, true, true, false, "obs", "r1");
         atencion.Actualizar(false, true, false, false, true, null, null);
@@ -101,9 +92,7 @@ public sealed class DomainTests
         Assert.Null(atencion.ResponsableId);
         Assert.Equal(DateTimeKind.Utc, atencion.ActualizadaEn.Kind);
     }
-
-    [Fact]
-    public void ReferenciasDePacienteYPersonalConservanIdentificadores()
+    private void ReferenciasDePacienteYPersonalConservanIdentificadores()
     {
         var uuid = Guid.NewGuid();
         var paciente = new TAIH_Imagenologia.Domain.Entidades.Pacientes.PacienteReferencia(uuid, "EXP-1", "Paciente Uno");
@@ -114,9 +103,7 @@ public sealed class DomainTests
         Assert.Equal(uuid, personal.PersonalUuid);
         Assert.Equal("Dra. Uno", personal.NombreCompleto);
     }
-
-    [Fact]
-    public void EstudioRealizadoEInformeConservanReferenciasPacs()
+    private void EstudioRealizadoEInformeConservanReferenciasPacs()
     {
         var realizado = new EstudioRealizado(1, 2, "ACC-1", "1.2.3", "PACS-1", "obs");
         Assert.Equal("realizado", realizado.Estado);
@@ -133,9 +120,7 @@ public sealed class DomainTests
         Assert.Equal("hallazgos", informe.Hallazgos);
         Assert.Equal("impresion", informe.Impresion);
     }
-
-    [Fact]
-    public void EstudioCatalogoExponePropiedadesPersistidas()
+    private void EstudioCatalogoExponePropiedadesPersistidas()
     {
         var estudio = (EstudioCatalogo)RuntimeHelpers.GetUninitializedObject(typeof(EstudioCatalogo));
         TestData.Set(estudio, nameof(EstudioCatalogo.Id), 9L);
@@ -155,5 +140,20 @@ public sealed class DomainTests
         Assert.False(estudio.RequiereContraste);
         Assert.True(estudio.Activo);
     }
+
+    [Fact]
+    public void EntidadesDominio_CubrenCiclosYReferencias()
+    {
+        Solicitud_RecorreEstadosValidosYGuardaMotivos();
+        AgendaEquipo_ValidaIntervaloYPermiteCerrarUnaSolaVez();
+        MantenimientoEquipo_ValidaFechasYTransiciones();
+        Equipo_ActualizaDatos();
+        AtencionPaciente_ActualizaTodasLasMarcas();
+        ReferenciasDePacienteYPersonalConservanIdentificadores();
+        EstudioRealizadoEInformeConservanReferenciasPacs();
+        EstudioCatalogoExponePropiedadesPersistidas();
+    }
 }
+
+
 
