@@ -1,5 +1,9 @@
 # API de Imagenología
 
+## Swagger UI
+
+En `Development`, abre `http://localhost:5013/swagger` al ejecutar la API directamente, o `http://localhost:5027/swagger` con Docker Compose. La documentación JSON está en `/swagger/v1/swagger.json`. En Swagger UI, pulsa **Authorize** y, para el token sintético local, captura `img-dev:IMG_PERSONAL_IMAGENOLOGIA`; Swagger agrega el prefijo `Bearer` al enviar las solicitudes. Swagger solo se habilita en `Development`.
+
 ## Consultas para el formulario de programación
 
 ### Listar estudios activos

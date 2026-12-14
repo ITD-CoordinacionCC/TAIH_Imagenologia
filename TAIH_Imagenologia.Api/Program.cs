@@ -9,6 +9,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.IdentityModel.Tokens;
+using Microsoft.OpenApi;
 using TAIH.Seguridad.SecurityLibrary;
 using TAIH_Imagenologia.Api.Auth;
 using TAIH_Imagenologia.Api.Security;
@@ -247,8 +248,26 @@ builder.Services.Configure<ForwardedHeadersOptions>(options =>
         else
             throw new InvalidOperationException($"ForwardedHeaders:KnownProxies contiene una IP inválida: '{proxy}'.");
 });
-// Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
-builder.Services.AddOpenApi();
+builder.Services.AddSwaggerGen(options =>
+{
+    options.SwaggerDoc("v1", new OpenApiInfo
+    {
+        Title = "TAIH Imagenología API",
+        Version = "v1",
+        Description = "API para solicitudes, programación y resultados de estudios de imagenología."
+    });
+    options.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
+    {
+        Type = SecuritySchemeType.Http,
+        Scheme = "bearer",
+        BearerFormat = "JWT",
+        Description = "En desarrollo usa img-dev:IMG_PERSONAL_IMAGENOLOGIA."
+    });
+    options.AddSecurityRequirement(document => new OpenApiSecurityRequirement
+    {
+        [new OpenApiSecuritySchemeReference("Bearer", document)] = []
+    });
+});
 
 var app = builder.Build();
 
@@ -256,7 +275,12 @@ var app = builder.Build();
 app.UseForwardedHeaders();
 if (app.Environment.IsDevelopment())
 {
-    app.MapOpenApi();
+    app.UseSwagger();
+    app.UseSwaggerUI(options =>
+    {
+        options.SwaggerEndpoint("/swagger/v1/swagger.json", "TAIH Imagenología API v1");
+        options.RoutePrefix = "swagger";
+    });
 }
 
 app.UseTaihProteccion();
